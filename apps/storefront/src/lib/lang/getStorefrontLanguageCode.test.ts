@@ -31,20 +31,22 @@ describe('getStorefrontLanguageCode', () => {
     mockState({
       'LOCAL-3280.B2B_email_multi_language': false,
       'LOCAL-3626.B2B_product_translation': false,
+      'LOCAL-3680.B2B_display_translated_order_statuses': false,
     });
 
     expect(getStorefrontLanguageCode()).toBeUndefined();
   });
 
-  it.each(['LOCAL-3280.B2B_email_multi_language', 'LOCAL-3626.B2B_product_translation'])(
-    'returns the active locale code when %s is enabled and the URL matches a locale',
-    (flag) => {
-      setHref('https://store.example.com/fr/some-page');
-      mockState({ [flag]: true });
+  it.each([
+    'LOCAL-3280.B2B_email_multi_language',
+    'LOCAL-3626.B2B_product_translation',
+    'LOCAL-3680.B2B_display_translated_order_statuses',
+  ])('returns the active locale code when %s is enabled and the URL matches a locale', (flag) => {
+    setHref('https://store.example.com/fr/some-page');
+    mockState({ [flag]: true });
 
-      expect(getStorefrontLanguageCode()).toBe('fr');
-    },
-  );
+    expect(getStorefrontLanguageCode()).toBe('fr');
+  });
 
   it('returns undefined when the flag is enabled but no locale matches the URL', () => {
     setHref('https://other-store.example.com/');

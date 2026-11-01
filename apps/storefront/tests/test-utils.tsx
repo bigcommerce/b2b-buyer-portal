@@ -162,6 +162,12 @@ export { default as userEvent } from '@testing-library/user-event';
 
 export { builder, bulk } from 'tests/builder';
 export { buildSfGqlMoneyWith } from 'tests/builders/sfGqlMoneyBuilder';
+export {
+  buildSiteOrderStatusesErrorResponse,
+  buildSiteOrderStatusesResponse,
+} from 'tests/builders/siteOrderStatusesBuilder';
+export { arriveLocale } from 'tests/utils/arriveLocale';
+export { deferred } from 'tests/utils/deferred';
 export * from 'tests/storeStateBuilders';
 export * from 'tests/quoteBuilders';
 export { faker } from '@faker-js/faker';
