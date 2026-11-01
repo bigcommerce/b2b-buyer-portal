@@ -337,7 +337,8 @@ const setStorefrontConfig = async (dispatch: DispatchProps) => {
   if (
     featureFlags['LOCAL-3191.B2B_multi_language'] ||
     featureFlags['LOCAL-3280.B2B_email_multi_language'] ||
-    featureFlags['LOCAL-3626.B2B_product_translation']
+    featureFlags['LOCAL-3626.B2B_product_translation'] ||
+    featureFlags['LOCAL-3680.B2B_display_translated_order_statuses']
   ) {
     getLocales()
       .then((res) => store.dispatch(setLocales(res.data.site.settings.locales)))

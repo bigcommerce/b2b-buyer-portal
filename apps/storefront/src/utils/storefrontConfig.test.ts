@@ -34,6 +34,7 @@ describe('setStorefrontConfig', () => {
     'LOCAL-3191.B2B_multi_language',
     'LOCAL-3280.B2B_email_multi_language',
     'LOCAL-3626.B2B_product_translation',
+    'LOCAL-3680.B2B_display_translated_order_statuses',
   ])('loads the storefront locales when %s is on', async (flag) => {
     mockFeatureFlags({ [flag]: true });
 
@@ -48,6 +49,7 @@ describe('setStorefrontConfig', () => {
       'LOCAL-3191.B2B_multi_language': false,
       'LOCAL-3280.B2B_email_multi_language': false,
       'LOCAL-3626.B2B_product_translation': false,
+      'LOCAL-3680.B2B_display_translated_order_statuses': false,
     });
 
     await setStorefrontConfig(vi.fn());
