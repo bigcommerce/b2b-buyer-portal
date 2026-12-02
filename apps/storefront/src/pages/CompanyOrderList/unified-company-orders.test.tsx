@@ -5,6 +5,7 @@ import {
   builder,
   buildGlobalStateWith,
   buildSfGqlMoneyWith,
+  buildSiteOrderStatusesResponse,
   buildStoreInfoStateWith,
   bulk,
   faker,
@@ -856,6 +857,61 @@ describe('Company Orders — unified SF GQL orders (B2B-4616)', () => {
         await waitFor(() => {
           expect(screen.getByText('66996').closest('tr')!).toBeVisible();
         });
+      });
+
+      it('filters by a site order status and shows its label when the display translated order statuses experiment is on', async () => {
+        const getOrders = vi
+          .fn()
+          .mockReturnValue(buildCompanyOrdersResponseWith('WHATEVER_VALUES'));
+        const getLegacyStatuses = vi.fn();
+
+        server.use(
+          graphql.query('GetSiteOrderStatuses', () =>
+            HttpResponse.json(
+              buildSiteOrderStatusesResponse([
+                { entityId: 11, origin: 'Being packed', translation: '' },
+              ]),
+            ),
+          ),
+          graphql.query('GetOrderStatuses', () => {
+            getLegacyStatuses();
+            return HttpResponse.json(buildLegacyB2BOrderStatusesResponseWith('WHATEVER_VALUES'));
+          }),
+          graphql.query('GetCompanyOrders', ({ variables }) =>
+            HttpResponse.json(getOrders(variables)),
+          ),
+        );
+
+        renderWithProviders(<CompanyOrders />, {
+          preloadedState: b2bStateWithFlag({
+            ...flagOn,
+            'LOCAL-3680.B2B_display_translated_order_statuses': true,
+          }),
+        });
+
+        await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
+
+        when(getOrders)
+          .calledWith(
+            expect.objectContaining({
+              filters: expect.objectContaining({ status: ['Awaiting Fulfillment'] }),
+            }),
+          )
+          .thenReturn(filteredCompanyOrdersResponse(66996));
+
+        await userEvent.click(await screen.findByRole('button', { name: 'edit' }));
+
+        const dialog = await screen.findByRole('dialog', { name: 'Filters' });
+
+        await userEvent.click(within(dialog).getByRole('combobox', { name: 'Order status' }));
+        await userEvent.click(screen.getByRole('option', { name: 'Being packed' }));
+
+        await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+        const row = await screen.findByRole('row', { name: /66996/ });
+
+        expect(within(row).getByText('Being packed')).toBeInTheDocument();
+        expect(getLegacyStatuses).not.toHaveBeenCalled();
       });
 
       it('filters by date range', async () => {
