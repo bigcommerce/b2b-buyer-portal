@@ -38,6 +38,7 @@ import {
   validateProductsLegacy as validateProductsApi,
 } from '@/utils/validateProducts';
 
+import AiNegotiationPanel from '../quote/components/AiNegotiationPanel';
 import { FileObjects } from '../quote/components/FileUpload';
 import Message from '../quote/components/Message';
 import QuoteAttachment from '../quote/components/QuoteAttachment';
@@ -976,6 +977,24 @@ function QuoteDetail() {
                 <QuoteNote quoteNotes={quoteDetail.notes} />
               </Box>
             )}
+
+            <Box
+              sx={{
+                marginBottom: '1rem',
+                displayPrint: 'none',
+              }}
+            >
+              <AiNegotiationPanel
+                id={id}
+                email={emailAddress || ''}
+                productName={productList[0]?.productName || ''}
+                unitPrice={Number(productList[0]?.basePrice || 0)}
+                quantity={Number(productList[0]?.quantity || 0)}
+                onPosted={(trackingHistory) =>
+                  setQuoteDetail((prev: Record<string, unknown>) => ({ ...prev, trackingHistory }))
+                }
+              />
+            </Box>
 
             <Box
               sx={{
