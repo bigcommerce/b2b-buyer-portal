@@ -869,7 +869,7 @@ describe('Company Orders — unified SF GQL orders (B2B-4616)', () => {
           graphql.query('GetSiteOrderStatuses', () =>
             HttpResponse.json(
               buildSiteOrderStatusesResponse([
-                { entityId: 11, origin: 'Being packed', translation: '' },
+                { entityId: 11, origin: 'Being packed', translation: null },
               ]),
             ),
           ),

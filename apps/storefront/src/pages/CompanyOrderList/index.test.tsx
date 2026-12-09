@@ -833,7 +833,7 @@ describe('when the display translated order statuses experiment is on', () => {
         'GetSiteOrderStatuses',
         () =>
           HttpResponse.json(
-            buildSiteOrderStatusesResponse([{ entityId: 2, origin: 'Shipped', translation: '' }]),
+            buildSiteOrderStatusesResponse([{ entityId: 2, origin: 'Shipped', translation: null }]),
           ),
         { once: true },
       ),

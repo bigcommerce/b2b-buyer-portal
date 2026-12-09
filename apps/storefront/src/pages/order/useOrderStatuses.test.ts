@@ -20,7 +20,7 @@ import { useOrderStatuses } from './useOrderStatuses';
 
 const { server } = startMockServer();
 
-const awaitingPayment = { entityId: 7, origin: 'Awaiting Payment', translation: '' };
+const awaitingPayment = { entityId: 7, origin: 'Awaiting Payment', translation: null };
 
 const statusesResponse = buildSiteOrderStatusesResponse([awaitingPayment]);
 

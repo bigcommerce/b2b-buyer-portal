@@ -4568,8 +4568,8 @@ describe.each([
         graphql.query('GetSiteOrderStatuses', () =>
           HttpResponse.json(
             buildSiteOrderStatusesResponse([
-              { entityId: 2, origin: 'Sent out', translation: '' },
-              { entityId: 11, origin: 'Being packed', translation: '' },
+              { entityId: 2, origin: 'Sent out', translation: null },
+              { entityId: 11, origin: 'Being packed', translation: null },
             ]),
           ),
         ),

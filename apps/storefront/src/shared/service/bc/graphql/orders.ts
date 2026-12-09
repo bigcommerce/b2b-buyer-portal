@@ -857,7 +857,7 @@ export async function getCustomersWithOrders(variables: {
 export interface SiteOrderStatus {
   entityId: number;
   origin: string;
-  translation: string;
+  translation: string | null;
 }
 
 interface GetSiteOrderStatusesResponse {

@@ -33,9 +33,9 @@ import MyOrders from '.';
 const { server } = startMockServer();
 
 const siteOrderStatuses: SiteOrderStatus[] = [
-  { entityId: 1, origin: 'Pending', translation: '' },
-  { entityId: 2, origin: 'Shipped', translation: '' },
-  { entityId: 7, origin: 'Waiting for money', translation: '' },
+  { entityId: 1, origin: 'Pending', translation: null },
+  { entityId: 2, origin: 'Shipped', translation: null },
+  { entityId: 7, origin: 'Waiting for money', translation: null },
 ];
 
 const buildCustomerOrderNodeWith = builder<CustomerOrderNode>(() => ({

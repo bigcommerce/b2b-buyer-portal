@@ -1,14 +1,16 @@
+import type { SiteOrderStatus } from '@/shared/service/bc/graphql/orders';
+
 import { toOrderStatusItems } from './toOrderStatusItems';
 
-const pending = { origin: 'Pending', translation: '', entityId: 1 };
-const custom = { origin: 'On hold', translation: '', entityId: 99 };
+const pending: SiteOrderStatus = { origin: 'Pending', translation: null, entityId: 1 };
+const custom: SiteOrderStatus = { origin: 'On hold', translation: null, entityId: 99 };
 
 type Context = Parameters<typeof toOrderStatusItems>[1];
 
-const resolveLabel = (status: typeof pending, context: Context) =>
+const resolveLabel = (status: SiteOrderStatus, context: Context) =>
   toOrderStatusItems([status], context)[0].customLabel;
 
-type LabelRule = Context & { rule: string; status: typeof pending; label: string };
+type LabelRule = Context & { rule: string; status: SiteOrderStatus; label: string };
 
 describe('order status label', () => {
   it.each<LabelRule>([
@@ -77,7 +79,7 @@ describe('order status label', () => {
     (origin) => {
       expect(
         resolveLabel(
-          { origin, translation: '', entityId: 99 },
+          { origin, translation: null, entityId: 99 },
           { translations: {}, isDefaultLanguage: true },
         ),
       ).toBe(origin);
