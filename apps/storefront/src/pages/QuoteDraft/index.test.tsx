@@ -2,6 +2,7 @@ import { set } from 'lodash-es';
 import { PersistPartial } from 'redux-persist/es/persistReducer';
 import {
   act,
+  buildCatalogInventoryResponse,
   buildCompanyStateWith,
   builder,
   buildGlobalStateWith,
@@ -12,6 +13,7 @@ import {
   graphql,
   http,
   HttpResponse,
+  quickAddBySkuHandler,
   renderWithProviders,
   screen,
   startMockServer,
@@ -1277,9 +1279,7 @@ describe('when the user is a B2B customer', () => {
       graphql.query('priceProducts', ({ variables }) =>
         HttpResponse.json(getPriceProducts(variables)),
       ),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
     );
 
     const quoteInfo = buildQuoteInfoStateWith({
@@ -3186,7 +3186,9 @@ describe('when the user is a B2B customer', () => {
           isEnableProduct?: boolean;
           isBackorderEnabled?: boolean;
           inventoryFetchFails?: boolean;
-          pendingInventoryFetch?: Promise<HttpResponse<VariantInfoResponse>>;
+          pendingInventoryFetch?: Promise<
+            HttpResponse<ReturnType<typeof buildCatalogInventoryResponse>>
+          >;
         } = {}) => {
           const variant = buildVariantWith({
             sku: 'LC-123',
@@ -3283,7 +3285,14 @@ describe('when the user is a B2B customer', () => {
             graphql.query('priceProducts', ({ variables }) =>
               HttpResponse.json(getPriceProducts(variables)),
             ),
-            graphql.query('GetVariantInfoBySkus', ({ query }) => {
+            quickAddBySkuHandler(({ query }) => {
+              if (inventoryFetchFails) {
+                return HttpResponse.error();
+              }
+
+              return HttpResponse.json(getVariantInfoBySkus(query));
+            }),
+            graphql.query('CatalogInventory', () => {
               if (inventoryFetchFails) {
                 return HttpResponse.error();
               }
@@ -3292,7 +3301,7 @@ describe('when the user is a B2B customer', () => {
                 return pendingInventoryFetch;
               }
 
-              return HttpResponse.json(getVariantInfoBySkus(query));
+              return HttpResponse.json(buildCatalogInventoryResponse([variantInfo]));
             }),
             graphql.query('ValidateProduct', ({ variables }) =>
               HttpResponse.json(validateProduct(variables)),
@@ -3351,7 +3360,9 @@ describe('when the user is a B2B customer', () => {
           isEnableProduct?: boolean;
           isBackorderEnabled?: boolean;
           inventoryFetchFails?: boolean;
-          pendingInventoryFetch?: Promise<HttpResponse<VariantInfoResponse>>;
+          pendingInventoryFetch?: Promise<
+            HttpResponse<ReturnType<typeof buildCatalogInventoryResponse>>
+          >;
           inventoryTracking?: 'product' | 'variant';
         } = {}) => {
           const productId = 9101;
@@ -3502,7 +3513,14 @@ describe('when the user is a B2B customer', () => {
             graphql.query('priceProducts', ({ variables }) =>
               HttpResponse.json(getPriceProducts(variables)),
             ),
-            graphql.query('GetVariantInfoBySkus', ({ query }) => {
+            quickAddBySkuHandler(({ query }) => {
+              if (inventoryFetchFails) {
+                return HttpResponse.error();
+              }
+
+              return HttpResponse.json(getVariantInfoBySkus(query));
+            }),
+            graphql.query('CatalogInventory', () => {
               if (inventoryFetchFails) {
                 return HttpResponse.error();
               }
@@ -3511,7 +3529,7 @@ describe('when the user is a B2B customer', () => {
                 return pendingInventoryFetch;
               }
 
-              return HttpResponse.json(getVariantInfoBySkus(query));
+              return HttpResponse.json(buildCatalogInventoryResponse([variantInfo]));
             }),
             graphql.query('ValidateProduct', ({ variables }) =>
               HttpResponse.json(validateProduct(variables)),
@@ -3688,12 +3706,14 @@ describe('when the user is a B2B customer', () => {
         });
 
         it('keeps Add to quote enabled and allows add while inventory lookup is pending', async () => {
-          let resolveInventoryFetch!: (value: HttpResponse<VariantInfoResponse>) => void;
-          const pendingInventoryFetch = new Promise<HttpResponse<VariantInfoResponse>>(
-            (resolve) => {
-              resolveInventoryFetch = resolve;
-            },
-          );
+          let resolveInventoryFetch!: (
+            value: HttpResponse<ReturnType<typeof buildCatalogInventoryResponse>>,
+          ) => void;
+          const pendingInventoryFetch = new Promise<
+            HttpResponse<ReturnType<typeof buildCatalogInventoryResponse>>
+          >((resolve) => {
+            resolveInventoryFetch = resolve;
+          });
 
           const { validateProduct, variantInfo } = setupSearchModalWithInventory({
             pendingInventoryFetch,
@@ -3717,11 +3737,7 @@ describe('when the user is a B2B customer', () => {
           expect(validateProduct).toHaveBeenCalled();
           expect(await screen.findByText('Product was added to your quote.')).toBeInTheDocument();
 
-          resolveInventoryFetch(
-            HttpResponse.json(
-              buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }),
-            ),
-          );
+          resolveInventoryFetch(HttpResponse.json(buildCatalogInventoryResponse([variantInfo])));
 
           expect(await within(dialog).findByText('Only 7 available')).toBeVisible();
         });
@@ -4093,12 +4109,14 @@ describe('when the user is a B2B customer', () => {
         });
 
         it('keeps Add to quote enabled in choose options while inventory lookup is pending', async () => {
-          let resolveInventoryFetch!: (value: HttpResponse<VariantInfoResponse>) => void;
-          const pendingInventoryFetch = new Promise<HttpResponse<VariantInfoResponse>>(
-            (resolve) => {
-              resolveInventoryFetch = resolve;
-            },
-          );
+          let resolveInventoryFetch!: (
+            value: HttpResponse<ReturnType<typeof buildCatalogInventoryResponse>>,
+          ) => void;
+          const pendingInventoryFetch = new Promise<
+            HttpResponse<ReturnType<typeof buildCatalogInventoryResponse>>
+          >((resolve) => {
+            resolveInventoryFetch = resolve;
+          });
 
           const { validateProduct, variantInfo, variantSku } =
             setupComplexProductChooseOptionsWithInventory({
@@ -4127,11 +4145,7 @@ describe('when the user is a B2B customer', () => {
           expect(validateProduct).toHaveBeenCalled();
           expect(await screen.findByText('Product was added to your quote.')).toBeInTheDocument();
 
-          resolveInventoryFetch(
-            HttpResponse.json(
-              buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }),
-            ),
-          );
+          resolveInventoryFetch(HttpResponse.json(buildCatalogInventoryResponse([variantInfo])));
         });
       });
     });
@@ -4233,9 +4247,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
-          graphql.query('GetVariantInfoBySkus', ({ query }) =>
-            HttpResponse.json(getVariantInfoBySkus(query)),
-          ),
+          quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
           graphql.query('ValidateProduct', ({ variables }) =>
             HttpResponse.json(validateProduct(variables)),
           ),
@@ -4367,9 +4379,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
-          graphql.query('GetVariantInfoBySkus', ({ query }) =>
-            HttpResponse.json(getVariantInfoBySkus(query)),
-          ),
+          quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
           graphql.query('ValidateProduct', ({ variables }) =>
             HttpResponse.json(validateProduct(variables)),
           ),
@@ -4505,9 +4515,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
-          graphql.query('GetVariantInfoBySkus', ({ query }) =>
-            HttpResponse.json(getVariantInfoBySkus(query)),
-          ),
+          quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
           graphql.query('ValidateProduct', ({ variables }) =>
             HttpResponse.json(validateProduct(variables)),
           ),
@@ -4631,9 +4639,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
-          graphql.query('GetVariantInfoBySkus', ({ query }) =>
-            HttpResponse.json(getVariantInfoBySkus(query)),
-          ),
+          quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
           graphql.query('ValidateProduct', ({ variables }) =>
             HttpResponse.json(validateProduct(variables)),
           ),
@@ -4816,9 +4822,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
-          graphql.query('GetVariantInfoBySkus', ({ query }) =>
-            HttpResponse.json(getVariantInfoBySkus(query)),
-          ),
+          quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
           graphql.query('ValidateProduct', ({ variables }) =>
             HttpResponse.json(validateProduct(variables)),
           ),
@@ -5020,9 +5024,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
-          graphql.query('GetVariantInfoBySkus', ({ query }) =>
-            HttpResponse.json(getVariantInfoBySkus(query)),
-          ),
+          quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
           graphql.query('ValidateProduct', ({ variables }) =>
             HttpResponse.json(validateProduct(variables)),
           ),
@@ -5228,9 +5230,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
-          graphql.query('GetVariantInfoBySkus', ({ query }) =>
-            HttpResponse.json(getVariantInfoBySkus(query)),
-          ),
+          quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
           graphql.query('ValidateProduct', ({ variables }) =>
             HttpResponse.json(validateProduct(variables)),
           ),
@@ -5421,9 +5421,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
-          graphql.query('GetVariantInfoBySkus', ({ query }) =>
-            HttpResponse.json(getVariantInfoBySkus(query)),
-          ),
+          quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
           graphql.query('ValidateProduct', ({ variables }) =>
             HttpResponse.json(validateProduct(variables)),
           ),
@@ -6035,9 +6033,7 @@ describe('when the user is a B2B customer', () => {
         graphql.query('priceProducts', ({ variables }) =>
           HttpResponse.json(getPriceProducts(variables)),
         ),
-        graphql.query('GetVariantInfoBySkus', ({ query }) =>
-          HttpResponse.json(getVariantInfoBySkus(query)),
-        ),
+        quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
         graphql.query('ValidateProduct', () =>
           HttpResponse.json({
             data: {
@@ -6147,9 +6143,7 @@ describe('when the user is a B2B customer', () => {
         graphql.query('priceProducts', ({ variables }) =>
           HttpResponse.json(getPriceProducts(variables)),
         ),
-        graphql.query('GetVariantInfoBySkus', ({ query }) =>
-          HttpResponse.json(getVariantInfoBySkus(query)),
-        ),
+        quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
         graphql.query('Countries', () => HttpResponse.json({ data: { countries: [fakeCountry] } })),
         graphql.query('Addresses', () =>
           HttpResponse.json({ data: { addresses: { totalCount: 0, edges: [] } } }),

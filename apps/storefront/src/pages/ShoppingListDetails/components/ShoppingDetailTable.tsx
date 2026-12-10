@@ -30,10 +30,11 @@ import { usePicklistInventory } from '@/hooks/usePicklistInventory';
 import { toOrderBy, useSort } from '@/hooks/useSort';
 import { useB3Lang } from '@/lib/lang';
 import { updateB2BShoppingListsItem, updateBcShoppingListsItem } from '@/shared/service/b2b';
+import type { CatalogQuickVariantSku } from '@/shared/service/b2b/graphql/product';
 import {
-  type CatalogQuickVariantSku,
-  getVariantInfoBySkus,
-} from '@/shared/service/b2b/graphql/product';
+  type CatalogInventoryLookup,
+  getCatalogInventoryByVariants,
+} from '@/shared/service/bc/graphql/catalogInventory';
 import { rolePermissionSelector, useAppSelector } from '@/store';
 import b2bGetVariantImageByVariantInfo from '@/utils/b2bGetVariantImageByVariantInfo';
 import { currencyFormat } from '@/utils/b3CurrencyFormat';
@@ -216,7 +217,7 @@ function ShoppingDetailTable(props: ShoppingDetailTableProps, ref: Ref<unknown>)
 
   const [priceHidden, setPriceHidden] = useState<boolean>(false);
   const [variantInfoList, setVariantInfoList] = useState<CatalogQuickVariantSku[]>([]);
-  const fetchedInventorySkusRef = useRef<Set<string>>(new Set());
+  const fetchedInventoryVariantIdsRef = useRef<Set<string>>(new Set());
   const [showBackorderDetails, setShowBackorderDetails] = useState(true);
   const [tableDataVersion, setTableDataVersion] = useState(0);
 
@@ -245,25 +246,25 @@ function ShoppingDetailTable(props: ShoppingDetailTableProps, ref: Ref<unknown>)
     return map;
   }, [variantInfoList]);
 
-  const fetchInventoryForSkus = useCallback(
-    async (skus: string[]) => {
-      if (!shouldShowBackorderUI || skus.length === 0) return;
+  const fetchInventoryForVariants = useCallback(
+    async (lookups: CatalogInventoryLookup[]) => {
+      if (!shouldShowBackorderUI || lookups.length === 0) return;
 
-      const existingSkus = fetchedInventorySkusRef.current;
+      const fetchedVariantIds = fetchedInventoryVariantIdsRef.current;
 
-      const newSkus = [...new Set(skus.map((sku) => sku.toUpperCase()))].filter(
-        (sku) => !existingSkus.has(sku),
+      const newLookups = lookups.filter(
+        ({ variantId }) => Number(variantId) > 0 && !fetchedVariantIds.has(String(variantId)),
       );
 
-      if (newSkus.length === 0) return;
+      if (newLookups.length === 0) return;
 
-      newSkus.forEach((sku) => existingSkus.add(sku));
+      newLookups.forEach(({ variantId }) => fetchedVariantIds.add(String(variantId)));
 
       try {
-        const { variantSku: nextVariantInfoList = [] } = await getVariantInfoBySkus(newSkus);
+        const nextVariantInfoList = await getCatalogInventoryByVariants(newLookups);
         setVariantInfoList((prev) => [...prev, ...nextVariantInfoList]);
       } catch {
-        newSkus.forEach((sku) => existingSkus.delete(sku));
+        newLookups.forEach(({ variantId }) => fetchedVariantIds.delete(String(variantId)));
         // Inventory fetch failure should not block the product list
       }
     },
@@ -314,10 +315,11 @@ function ShoppingDetailTable(props: ShoppingDetailTableProps, ref: Ref<unknown>)
       if (!shouldShowBackorderUI) {
         setPicklistProductIds((prev) => (prev.length === 0 ? prev : []));
       } else if (listProducts?.length) {
-        const skus = listProducts
-          .map((item) => item.node.variantSku)
-          .filter((sku): sku is string => Boolean(sku));
-        fetchInventoryForSkus(skus).catch(() => {
+        const lookups = listProducts.map((item) => ({
+          productId: item.node.productId,
+          variantId: item.node.variantId,
+        }));
+        fetchInventoryForVariants(lookups).catch(() => {
           // Inventory fetch failure should not block the product list
         });
 
@@ -336,7 +338,7 @@ function ShoppingDetailTable(props: ShoppingDetailTableProps, ref: Ref<unknown>)
 
       return result;
     },
-    [shouldShowBackorderUI, fetchInventoryForSkus, getShoppingListDetails],
+    [shouldShowBackorderUI, fetchInventoryForVariants, getShoppingListDetails],
   );
 
   const handleUpdateProductQty = (id: number | string, value: number | string) => {

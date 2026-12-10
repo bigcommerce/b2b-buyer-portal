@@ -19,8 +19,12 @@ import {
   updateB2BShoppingList,
   updateBcShoppingList,
 } from '@/shared/service/b2b';
-import { getVariantInfoBySkus, searchProducts } from '@/shared/service/b2b/graphql/product';
+import { searchProducts } from '@/shared/service/b2b/graphql/product';
 import { deleteCart, getCart } from '@/shared/service/bc/graphql/cart';
+import {
+  type CatalogInventoryLookup,
+  getCatalogInventoryByVariants,
+} from '@/shared/service/bc/graphql/catalogInventory';
 import {
   activeCurrencyInfoSelector,
   isB2BUserSelector,
@@ -734,7 +738,7 @@ function ShoppingListDetails({ setOpenPage }: PageProps) {
   };
 
   const handleAddToCartOnFrontend = async () => {
-    const skus: string[] = [];
+    const lookups: CatalogInventoryLookup[] = [];
 
     let cantPurchase = '';
 
@@ -745,7 +749,7 @@ function ShoppingListDetails({ setOpenPage }: PageProps) {
         cantPurchase += `${node.variantSku},`;
       }
 
-      skus.push(node.variantSku);
+      lookups.push({ productId: node.productId, variantId: node.variantId });
     });
 
     if (cantPurchase) {
@@ -757,12 +761,9 @@ function ShoppingListDetails({ setOpenPage }: PageProps) {
       return;
     }
 
-    const getInventoryInfos = await getVariantInfoBySkus(skus);
+    const inventoryInfos = await getCatalogInventoryByVariants(lookups);
 
-    const { validateFailureArr, validateSuccessArr } = verifyInventory(
-      checkedArr,
-      getInventoryInfos?.variantSku || [],
-    );
+    const { validateFailureArr, validateSuccessArr } = verifyInventory(checkedArr, inventoryInfos);
 
     if (validateSuccessArr.length !== 0) {
       const cartInfo = await getCart();
