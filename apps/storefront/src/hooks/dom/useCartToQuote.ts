@@ -127,7 +127,7 @@ const useCartToQuote = ({ setOpenPage, cartQuoteEnabled }: MutationObserverProps
     enabled = false,
   } = addToAllQuoteBtn;
 
-  const cartToQuoteBtnLabel = useGetButtonText(translationVarName, text, defaultButtonText);
+  const cartToQuoteBtnLabel = useGetButtonText(translationVarName, text, defaultButtonText, true);
 
   const cssInfo = splitCustomCssValue(customCss);
   const {
