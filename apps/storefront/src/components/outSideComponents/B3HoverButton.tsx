@@ -61,6 +61,7 @@ export default function B3HoverButton(props: B3HoverButtonProps) {
     TRANSLATION_FINISH_QUOTE_VARIABLE,
     text,
     FINISH_QUOTE_DEFAULT_VALUE,
+    true,
   );
 
   const defaultLocation: SnackbarOrigin = {

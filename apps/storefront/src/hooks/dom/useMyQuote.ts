@@ -139,6 +139,7 @@ export const useMyQuote = ({ setOpenPage, productQuoteEnabled, role }: UseMyQuot
     TRANSLATION_ADD_TO_QUOTE_VARIABLE,
     buttonText,
     ADD_TO_QUOTE_DEFAULT_VALUE,
+    true,
   );
 
   const { cssValue, mediaBlocks } = splitCustomCssValue(
