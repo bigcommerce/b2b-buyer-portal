@@ -1,6 +1,7 @@
 import Cookies from 'js-cookie';
 import { set } from 'lodash-es';
 import {
+  buildCatalogInventoryResponse,
   buildCompanyStateWith,
   builder,
   buildGlobalStateWith,
@@ -9,6 +10,7 @@ import {
   faker,
   graphql,
   HttpResponse,
+  quickAddBySkuHandler,
   renderWithProviders,
   screen,
   startMockServer,
@@ -519,6 +521,8 @@ describe('when backorder messaging is enabled', () => {
 
     const variantInfo = buildVariantInfoWith({
       variantSku,
+      productId: String(variant.product_id),
+      variantId: String(variant.variant_id),
       inventoryTracking: 'variant',
       availableToSell: 4,
       unlimitedBackorder: false,
@@ -532,8 +536,9 @@ describe('when backorder messaging is enabled', () => {
 
     server.use(
       graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
     );
 

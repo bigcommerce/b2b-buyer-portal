@@ -13,7 +13,6 @@ import { useB3Lang } from '@/lib/lang';
 import { useAppSelector } from '@/store';
 import { snackbar } from '@/utils/b3Tip';
 import {
-  buildVariantSkuDependencyKey,
   productRequiresChooseOptionsBeforeAdd,
   shouldBlockQuoteAtsAdd,
 } from '@/utils/catalogBackorderDisplay';
@@ -116,20 +115,21 @@ export default function ProductListDialog(props: ProductListDialogProps) {
   const shouldShowBackorderUI = isBackorderEnabled && hasAnyBackorderDisplay;
   const showQuoteAtsHelper = type === 'quote' && shouldShowBackorderUI && !isEnableProduct;
 
-  const variantSkuDependencyKey = useMemo(
+  const inventoryLookups = useMemo(
     () =>
-      buildVariantSkuDependencyKey(
-        productList
-          .filter((product) => !productRequiresChooseOptionsBeforeAdd(product))
-          .map((product) => product.variants?.[0]?.sku ?? product.sku),
-      ),
+      productList
+        .filter((product) => !productRequiresChooseOptionsBeforeAdd(product))
+        .map((product) => ({
+          productId: product.id,
+          variantId: product.variants?.[0]?.variant_id ?? product.variantId ?? 0,
+        })),
     [productList],
   );
 
   const inventoryBySku = useCatalogInventoryBySku({
     isActive: isOpen,
     enabled: shouldShowBackorderUI,
-    skuDependencyKey: variantSkuDependencyKey,
+    items: inventoryLookups,
   });
 
   const formatOnlyAvailable = useCallback(

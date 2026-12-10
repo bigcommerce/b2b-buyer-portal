@@ -168,6 +168,11 @@ export {
 } from 'tests/builders/siteOrderStatusesBuilder';
 export { arriveLocale } from 'tests/utils/arriveLocale';
 export { deferred } from 'tests/utils/deferred';
+export {
+  buildCatalogInventoryResponse,
+  buildPicklistModifiersResponse,
+} from 'tests/builders/catalogInventory';
+export { buildQuickAddResponse, quickAddBySkuHandler } from 'tests/builders/quickAddVariants';
 export * from 'tests/storeStateBuilders';
 export * from 'tests/quoteBuilders';
 export { faker } from '@faker-js/faker';

@@ -4,6 +4,7 @@ import Cookies from 'js-cookie';
 import { set } from 'lodash-es';
 import {
   act,
+  buildCatalogInventoryResponse,
   buildCompanyStateWith,
   builder,
   buildGlobalStateWith,
@@ -14,6 +15,7 @@ import {
   getUnixTime,
   graphql,
   HttpResponse,
+  quickAddBySkuHandler,
   renderWithProviders,
   screen,
   startMockServer,
@@ -3552,9 +3554,7 @@ describe('when backorder validation is enabled', () => {
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
       graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('getCart', () => HttpResponse.json(getCart())),
       graphql.query('ValidateProduct', ({ variables }) =>
         HttpResponse.json(validateProduct(variables)),
@@ -3652,9 +3652,7 @@ describe('when backorder validation is enabled', () => {
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
       graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('getCart', () => HttpResponse.json(existingCart)),
       graphql.query('ValidateProduct', ({ variables }) =>
         HttpResponse.json(validateProduct(variables)),
@@ -3709,9 +3707,7 @@ describe('when backorder validation is enabled', () => {
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
       graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('getCart', () => HttpResponse.json(getCart())),
     );
 
@@ -3804,9 +3800,7 @@ describe('when backorder validation is enabled', () => {
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
       graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('ValidateProduct', ({ variables }) =>
         HttpResponse.json(validateProduct(variables)),
       ),
@@ -3945,9 +3939,7 @@ describe('when backorder validation is enabled', () => {
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
       graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('ValidateProduct', ({ variables }) =>
         HttpResponse.json(validateProduct(variables)),
       ),
@@ -4041,9 +4033,7 @@ describe('when backorder validation is enabled', () => {
         HttpResponse.json({ data: { orderedProducts: { totalCount: 0, edges: [] } } }),
       ),
       graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('ValidateProduct', ({ variables }) =>
         HttpResponse.json(validateProduct(variables)),
       ),
@@ -5486,6 +5476,8 @@ describe('when backorder messaging is enabled on purchased products', () => {
 
     const variantInfo = buildVariantInfoWith({
       variantSku,
+      productId: String(orderedProduct.node.productId),
+      variantId: String(orderedProduct.node.variantId),
       inventoryTracking: 'variant',
       availableToSell,
       unlimitedBackorder: false,
@@ -5502,8 +5494,13 @@ describe('when backorder messaging is enabled on purchased products', () => {
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
       graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
+      quickAddBySkuHandler(({ query }) =>
         inventoryFetchFails ? HttpResponse.error() : HttpResponse.json(getVariantInfoBySkus(query)),
+      ),
+      graphql.query('CatalogInventory', () =>
+        inventoryFetchFails
+          ? HttpResponse.error()
+          : HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
     );
 
@@ -5585,6 +5582,8 @@ describe('when backorder messaging is enabled on purchased products', () => {
 
     const variantInfo = buildVariantInfoWith({
       variantSku,
+      productId: String(orderedProduct.node.productId),
+      variantId: String(orderedProduct.node.variantId),
       inventoryTracking: 'variant',
       availableToSell: mainAvailableToSell,
       unlimitedBackorder: false,
@@ -5601,8 +5600,9 @@ describe('when backorder messaging is enabled on purchased products', () => {
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
       graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
     );
 

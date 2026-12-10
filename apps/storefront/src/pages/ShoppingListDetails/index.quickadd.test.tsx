@@ -5,8 +5,8 @@ import {
   buildStoreInfoStateWith,
   bulk,
   faker,
-  graphql,
   HttpResponse,
+  quickAddBySkuHandler,
   renderWithProviders,
   screen,
   startMockServer,
@@ -214,11 +214,7 @@ it('calls "quickAddToList" with the skus and the quantities when clicking on the
     .calledWith(expect.stringContaining('variantSkus: ["S-123"]'))
     .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
-  server.use(
-    graphql.query('GetVariantInfoBySkus', ({ query }) =>
-      HttpResponse.json(getVariantInfoBySkus(query)),
-    ),
-  );
+  server.use(quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))));
 
   const quickAddToList = vi.fn();
 
@@ -261,11 +257,7 @@ it('only clears inputs that were passed to "quickAddToList", keeps the rest', as
     .calledWith(expect.stringContaining('variantSkus: ["S-123","S-456"]'))
     .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
-  server.use(
-    graphql.query('GetVariantInfoBySkus', ({ query }) =>
-      HttpResponse.json(getVariantInfoBySkus(query)),
-    ),
-  );
+  server.use(quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))));
 
   const quickAddToList = vi.fn();
 
@@ -305,9 +297,7 @@ it('only clears inputs that were passed to "quickAddToList", keeps the rest', as
 });
 
 it('submits the form when pressing enter on either of the inputs', async () => {
-  server.use(
-    graphql.query('GetVariantInfoBySkus', () => HttpResponse.json({ data: { variantSku: [] } })),
-  );
+  server.use(quickAddBySkuHandler(() => HttpResponse.json({ data: { variantSku: [] } })));
 
   renderWithProviders(
     <QuickAdd updateList={vi.fn()} quickAddToList={vi.fn()} type="shoppingList" />,
@@ -354,11 +344,7 @@ describe('when there is a problem with some of the skus', () => {
       .calledWith(expect.stringContaining('variantSkus: ["S-123"]'))
       .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
-    server.use(
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
-    );
+    server.use(quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))));
 
     renderWithProviders(
       <QuickAdd updateList={vi.fn()} quickAddToList={vi.fn()} type="quoteDraft" />,
@@ -396,11 +382,7 @@ describe('when there is a problem with some of the skus', () => {
       .calledWith(expect.stringContaining('variantSkus: ["S-123"]'))
       .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
-    server.use(
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
-    );
+    server.use(quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))));
 
     renderWithProviders(
       <QuickAdd updateList={vi.fn()} quickAddToList={vi.fn()} type="quoteDraft" />,
@@ -439,11 +421,7 @@ describe('when the sku has a required modifier', () => {
       .calledWith(expect.stringContaining('variantSkus: ["S-123"]'))
       .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
-    server.use(
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
-    );
+    server.use(quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))));
 
     renderWithProviders(
       <QuickAdd updateList={vi.fn()} quickAddToList={vi.fn()} type="quoteDraft" />,
@@ -487,11 +465,7 @@ describe('when an existing sku on the draft quote is over the quantity limit', (
       .calledWith(expect.stringContaining('variantSkus: ["S-123"]'))
       .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
-    server.use(
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
-    );
+    server.use(quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))));
 
     renderWithProviders(
       <QuickAdd updateList={vi.fn()} quickAddToList={vi.fn()} type="quoteDraft" />,
@@ -581,11 +555,7 @@ describe('when some data is missing in the form', async () => {
       .calledWith(expect.stringContaining('variantSkus: ["s-123","s-456"]'))
       .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
-    server.use(
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
-    );
+    server.use(quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))));
 
     const quickAddToList = vi.fn();
 

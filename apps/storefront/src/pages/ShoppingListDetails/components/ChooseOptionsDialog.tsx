@@ -5,6 +5,7 @@ import {
   SetStateAction,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -157,10 +158,23 @@ export default function ChooseOptionsDialog(props: ChooseOptionsDialogProps) {
   const showQuoteAtsHelper = type === 'quote' && shouldShowBackorderUI && !isEnableProduct;
   const quoteInventorySku = getCatalogInventorySku(product, variantSku);
 
+  const inventoryLookups = useMemo(
+    () =>
+      product
+        ? [
+            {
+              productId: product.id,
+              variantId: variantInfo?.variant_id ?? product.variants?.[0]?.variant_id ?? 0,
+            },
+          ]
+        : [],
+    [product, variantInfo?.variant_id],
+  );
+
   const inventoryBySku = useCatalogInventoryBySku({
     isActive: isOpen && showQuoteAtsHelper,
     enabled: shouldShowBackorderUI,
-    skuDependencyKey: showQuoteAtsHelper ? quoteInventorySku : '',
+    items: showQuoteAtsHelper ? inventoryLookups : [],
   });
 
   const formatQuoteOnlyAvailable = useCallback(

@@ -85,7 +85,10 @@ export const calculateSubTotal = (checkedArr: CustomFieldItems) => {
   return 0.0;
 };
 
-export const verifyInventory = (checkedArr: ProductsProps[], inventoryInfos: ProductsProps[]) => {
+export const verifyInventory = (
+  checkedArr: ProductsProps[],
+  inventoryInfos: CustomFieldItems[],
+) => {
   const validateFailureArr: ProductsProps[] = [];
   const validateSuccessArr: ProductsProps[] = [];
 

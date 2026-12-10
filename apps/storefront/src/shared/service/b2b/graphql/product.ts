@@ -20,37 +20,6 @@ export type CatalogQuickVariantSku = CustomFieldItems & {
   backorderMessage?: string | null;
 };
 
-const getVariantInfoBySkusQuery = (skuList: string[]) => `
-query GetVariantInfoBySkus {
-  variantSku (
-    variantSkus: ${convertArrayToGraphql(skuList)},
-    storeHash: "${storeHash}"
-    channelId: ${channelId}
-  ){
-    isStock,
-    stock,
-    calculatedPrice,
-    productId,
-    variantId,
-    baseSku,
-    productName,
-    categories,
-    option,
-    isVisible,
-    minQuantity,
-    maxQuantity,
-    modifiers,
-    purchasingDisabled,
-    variantSku,
-    imageUrl,
-    inventoryTracking,
-    availableToSell,
-    unlimitedBackorder,
-    totalOnHand,
-    backorderMessage,
-  }
-}`;
-
 const getProductPurchasable = ({
   sku = '',
   isProduct = true,
@@ -242,9 +211,6 @@ const productAnonUploadBulkUploadCSV = (data: CustomFieldItems) => `mutation {
     }
   }
 }`;
-
-export const getVariantInfoBySkus = (skuList: string[] = []) =>
-  B3Request.graphqlB2B({ query: getVariantInfoBySkusQuery(skuList) });
 
 export interface B2BProductPurchasableResponse {
   data: {

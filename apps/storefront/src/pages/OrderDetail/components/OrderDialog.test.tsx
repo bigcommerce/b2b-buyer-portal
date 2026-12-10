@@ -7,7 +7,7 @@ import {
   waitFor,
 } from 'tests/test-utils';
 
-import * as b2bService from '@/shared/service/b2b';
+import * as catalogInventoryService from '@/shared/service/bc/graphql/catalogInventory';
 import { CustomerRole, OrderProductItem } from '@/types';
 
 import OrderDialog from './OrderDialog';
@@ -49,8 +49,10 @@ const renderDialog = (props: { open: boolean; products: OrderProductItem[] }) =>
 
 describe('OrderDialog loading state', () => {
   it('re-enables the confirm button after closing while inventory is still loading', async () => {
-    vi.spyOn(b2bService, 'getVariantInfoBySkus').mockReturnValue(
-      new Promise(() => {}) as unknown as ReturnType<typeof b2bService.getVariantInfoBySkus>,
+    vi.spyOn(catalogInventoryService, 'getCatalogInventoryByVariants').mockReturnValue(
+      new Promise(() => {}) as unknown as ReturnType<
+        typeof catalogInventoryService.getCatalogInventoryByVariants
+      >,
     );
 
     const { result } = renderWithProviders(
@@ -70,8 +72,10 @@ describe('OrderDialog loading state', () => {
   });
 
   it('re-enables the confirm button when products change to none while inventory is still loading', async () => {
-    vi.spyOn(b2bService, 'getVariantInfoBySkus').mockReturnValue(
-      new Promise(() => {}) as unknown as ReturnType<typeof b2bService.getVariantInfoBySkus>,
+    vi.spyOn(catalogInventoryService, 'getCatalogInventoryByVariants').mockReturnValue(
+      new Promise(() => {}) as unknown as ReturnType<
+        typeof catalogInventoryService.getCatalogInventoryByVariants
+      >,
     );
 
     const { result } = renderWithProviders(
