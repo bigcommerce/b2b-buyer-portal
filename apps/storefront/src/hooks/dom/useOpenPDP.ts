@@ -153,6 +153,7 @@ export const useOpenPDP = ({ setOpenPage, role }: MutationObserverProps) => {
     TRANSLATION_SHOPPING_LIST_BTN_VARIABLE,
     text,
     ADD_TO_SHOPPING_LIST_DEFAULT_VALUE,
+    true,
   );
 
   const cssInfo = splitCustomCssValue(customCss);
