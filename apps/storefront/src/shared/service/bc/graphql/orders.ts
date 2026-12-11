@@ -853,3 +853,59 @@ export async function getCustomersWithOrders(variables: {
     variables,
   });
 }
+
+export interface SiteOrderStatus {
+  entityId: number;
+  origin: string;
+  translation: string | null;
+}
+
+interface GetSiteOrderStatusesResponse {
+  data?: {
+    site?: {
+      settings?: {
+        orders?: {
+          statuses?: SiteOrderStatus[] | null;
+        } | null;
+      } | null;
+    };
+  };
+  errors?: Array<{ message: string; extensions?: { code?: string } }>;
+}
+
+export class SiteOrderStatusesError extends Error {
+  readonly code?: string;
+
+  constructor(message: string, code?: string) {
+    super(message);
+    this.name = 'SiteOrderStatusesError';
+    this.code = code;
+  }
+}
+
+const GET_SITE_ORDER_STATUSES = `query GetSiteOrderStatuses {
+  site {
+    settings {
+      orders {
+        statuses {
+          entityId
+          origin
+          translation
+        }
+      }
+    }
+  }
+}`;
+
+export async function getSiteOrderStatuses(): Promise<SiteOrderStatus[]> {
+  const response = await storefrontGQLRequest<GetSiteOrderStatusesResponse>({
+    query: GET_SITE_ORDER_STATUSES,
+  });
+
+  const error = response.errors?.[0];
+  if (error) {
+    throw new SiteOrderStatusesError(error.message, error.extensions?.code);
+  }
+
+  return response.data?.site?.settings?.orders?.statuses ?? [];
+}

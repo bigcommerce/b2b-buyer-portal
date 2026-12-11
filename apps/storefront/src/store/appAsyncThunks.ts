@@ -49,6 +49,7 @@ const REPEATED_PAGES: Partial<Record<string, string>> = {
  */
 const TRANSLATION_DEPENDENCIES: Partial<Record<string, string[]>> = {
   quoteDetail: ['quoteDraft'],
+  orderDetail: ['orders'],
 };
 
 export const getGlobalTranslations = createAppAsyncThunk<

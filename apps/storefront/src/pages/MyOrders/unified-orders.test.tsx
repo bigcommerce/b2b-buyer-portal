@@ -4,6 +4,7 @@ import {
   builder,
   buildGlobalStateWith,
   buildSfGqlMoneyWith,
+  buildSiteOrderStatusesResponse,
   buildStoreInfoStateWith,
   bulk,
   faker,
@@ -872,6 +873,63 @@ describe('My Orders — unified SF GQL orders (B2B-4613)', () => {
           await waitFor(() => {
             expect(screen.getByRole('row', { name: /66996/ })).toBeInTheDocument();
           });
+        });
+      });
+
+      describe('as a B2C customer with the display translated order statuses experiment on', () => {
+        it('filters by a site order status and shows its label', async () => {
+          const getOrders = vi
+            .fn()
+            .mockReturnValue(buildSfGqlCustomerOrdersResponseWith('WHATEVER_VALUES'));
+          const getLegacyStatuses = vi.fn();
+
+          server.use(
+            graphql.query('GetSiteOrderStatuses', () =>
+              HttpResponse.json(
+                buildSiteOrderStatusesResponse([
+                  { entityId: 11, origin: 'Being packed', translation: null },
+                ]),
+              ),
+            ),
+            graphql.query('GetCustomerOrderStatuses', () => {
+              getLegacyStatuses();
+              return HttpResponse.json(buildLegacyOrderStatusesResponseWith('WHATEVER_VALUES'));
+            }),
+            graphql.query('GetCustomerOrders', ({ variables }) =>
+              HttpResponse.json(getOrders(variables)),
+            ),
+          );
+
+          renderWithProviders(<MyOrders />, {
+            preloadedState: b2cStateWithFlag({
+              ...flagOn,
+              'LOCAL-3680.B2B_display_translated_order_statuses': true,
+            }),
+          });
+
+          await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
+
+          when(getOrders)
+            .calledWith(
+              expect.objectContaining({
+                filters: expect.objectContaining({ status: 'AWAITING_FULFILLMENT' }),
+              }),
+            )
+            .thenReturn(filteredOrderResponse(66996));
+
+          await userEvent.click(await screen.findByRole('button', { name: /edit/ }));
+
+          const dialog = await screen.findByRole('dialog', { name: 'Filters' });
+
+          await userEvent.click(within(dialog).getByRole('combobox', { name: 'Order status' }));
+          await userEvent.click(screen.getByRole('option', { name: 'Being packed' }));
+
+          await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+          const row = await screen.findByRole('row', { name: /66996/ });
+
+          expect(within(row).getByRole('cell', { name: 'Being packed' })).toBeInTheDocument();
+          expect(getLegacyStatuses).not.toHaveBeenCalled();
         });
       });
 

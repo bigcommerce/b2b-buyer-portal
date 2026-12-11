@@ -1,9 +1,14 @@
 import {
   act,
+  arriveLocale,
   buildCompanyStateWith,
   builder,
+  buildGlobalStateWith,
+  buildSiteOrderStatusesErrorResponse,
+  buildSiteOrderStatusesResponse,
   buildStoreInfoStateWith,
   bulk,
+  deferred,
   faker,
   getUnixTime,
   graphql,
@@ -815,5 +820,57 @@ describe('has no placed orders', () => {
     await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
 
     expect(screen.getByText(/No data/)).toBeInTheDocument();
+  });
+});
+
+describe('when the display translated order statuses experiment is on', () => {
+  it('hides the filters when the statuses for a later locale fail while placed-by users are still loading', async () => {
+    const placedBy = deferred();
+    const placedByResponse = { data: { createdByUser: { results: [] } } };
+
+    server.use(
+      graphql.query(
+        'GetSiteOrderStatuses',
+        () =>
+          HttpResponse.json(
+            buildSiteOrderStatusesResponse([{ entityId: 2, origin: 'Shipped', translation: null }]),
+          ),
+        { once: true },
+      ),
+      graphql.query('GetSiteOrderStatuses', () =>
+        HttpResponse.json(buildSiteOrderStatusesErrorResponse('UPSTREAM_ERROR')),
+      ),
+      graphql.query('GetOrdersCreatedByUser', () => HttpResponse.json(placedByResponse), {
+        once: true,
+      }),
+      graphql.query('GetOrdersCreatedByUser', async () => {
+        await placedBy.promise;
+        return HttpResponse.json(placedByResponse);
+      }),
+      graphql.query('GetAllOrders', () =>
+        HttpResponse.json(buildCompanyOrdersWith('WHATEVER_VALUES')),
+      ),
+    );
+
+    const { store } = renderWithProviders(<CompanyOrders />, {
+      preloadedState: {
+        ...preloadedState,
+        global: buildGlobalStateWith({
+          featureFlags: { 'LOCAL-3680.B2B_display_translated_order_statuses': true },
+        }),
+      },
+    });
+
+    expect(await screen.findByRole('button', { name: /edit/ })).toBeInTheDocument();
+
+    arriveLocale(store, { code: 'en', isDefault: true });
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /edit/ })).not.toBeInTheDocument();
+    });
+
+    placedBy.resolve();
   });
 });

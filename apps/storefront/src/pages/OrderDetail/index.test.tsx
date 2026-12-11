@@ -4,6 +4,8 @@ import {
   buildCompanyStateWith,
   builder,
   buildGlobalStateWith,
+  buildLangStateWith,
+  buildSiteOrderStatusesResponse,
   buildStoreInfoStateWith,
   bulk,
   faker,
@@ -4536,3 +4538,100 @@ describe('when a personal customer visits an order', () => {
     });
   });
 });
+
+describe.each([
+  {
+    experiment: 'on',
+    source: 'site order statuses',
+    featureFlags: { 'LOCAL-3680.B2B_display_translated_order_statuses': true },
+    translations: {},
+    requestsLegacyStatuses: false,
+  },
+  {
+    experiment: 'off',
+    source: 'custom translations',
+    featureFlags: {},
+    translations: {
+      'orders.status.shipped': 'Sent out',
+      'orders.status.awaitingFulfillment': 'Being packed',
+    },
+    requestsLegacyStatuses: true,
+  },
+])(
+  'when the display translated order statuses experiment is $experiment',
+  ({ source, featureFlags, translations, requestsLegacyStatuses }) => {
+    it(`labels the order status and history with the ${source}`, async () => {
+      vi.mocked(useParams).mockReturnValue({ id: '6696' });
+      const getLegacyStatuses = vi.fn();
+
+      server.use(
+        graphql.query('GetSiteOrderStatuses', () =>
+          HttpResponse.json(
+            buildSiteOrderStatusesResponse([
+              { entityId: 2, origin: 'Sent out', translation: null },
+              { entityId: 11, origin: 'Being packed', translation: null },
+            ]),
+          ),
+        ),
+        graphql.query('GetCustomerOrderStatuses', () => {
+          getLegacyStatuses();
+          return HttpResponse.json(
+            buildCustomerOrderStatusesWith({
+              data: {
+                bcOrderStatuses: [
+                  buildOrderStatusWith({ systemLabel: 'Shipped', customLabel: 'Shipped' }),
+                  buildOrderStatusWith({
+                    systemLabel: 'Awaiting Fulfillment',
+                    customLabel: 'Awaiting Fulfillment',
+                  }),
+                ],
+              },
+            }),
+          );
+        }),
+        graphql.query('AddressConfig', () =>
+          HttpResponse.json(buildAddressConfigResponseWith('WHATEVER_VALUES')),
+        ),
+        graphql.query('GetCustomerOrder', () =>
+          HttpResponse.json(
+            buildCustomerOrderResponseWith({
+              data: {
+                customerOrder: {
+                  status: 'Shipped',
+                  poNumber: '',
+                  orderHistoryEvent: [
+                    {
+                      id: 1,
+                      eventType: 1,
+                      status: 'Awaiting Fulfillment',
+                      createdAt: getUnixTime(new Date('1 May 2025 03:44')),
+                    },
+                  ],
+                },
+              },
+            }),
+          ),
+        ),
+      );
+
+      renderWithProviders(<OrderDetails />, {
+        preloadedState: {
+          company: buildCompanyStateWith({ customer: { role: CustomerRole.B2C } }),
+          global: buildGlobalStateWith({ featureFlags }),
+          storeInfo: buildStoreInfoStateWith({ timeFormat: { display: 'j F Y' } }),
+          lang: buildLangStateWith({ translations }),
+        },
+      });
+
+      expect(await screen.findByRole('heading', { name: /Order #6696/ })).toBeVisible();
+
+      const table = await screen.findByRole('table');
+
+      await waitFor(() => {
+        expect(within(table).getByRole('cell', { name: 'Being packed' })).toBeVisible();
+      });
+      expect(screen.getByText('Sent out')).toBeVisible();
+      expect(getLegacyStatuses.mock.calls.length > 0).toBe(requestsLegacyStatuses);
+    });
+  },
+);
