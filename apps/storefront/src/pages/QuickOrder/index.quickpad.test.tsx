@@ -13,6 +13,7 @@ import {
   quickAddBySkuHandler,
   renderWithProviders,
   screen,
+  searchProductsHandler,
   startMockServer,
   stringContainingAll,
   userEvent,
@@ -324,7 +325,7 @@ describe('when search returns no results', () => {
       });
 
     server.use(
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () => HttpResponse.json(getCart())),
     );
 
@@ -437,7 +438,7 @@ describe('when search returns results', () => {
       });
 
     server.use(
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () => HttpResponse.json(getCart())),
       graphql.query('priceProducts', ({ variables }) =>
         HttpResponse.json(getPriceProducts(variables)),
@@ -535,7 +536,7 @@ describe('when backorder messaging is enabled', () => {
       .thenReturn(buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
     server.use(
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('CatalogInventory', () =>
         HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
@@ -696,7 +697,7 @@ describe('when backorder messaging is enabled', () => {
       });
 
     server.use(
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('priceProducts', ({ variables }) =>
         HttpResponse.json(getPriceProducts(variables)),
       ),
@@ -835,7 +836,7 @@ describe('when backorder messaging is enabled', () => {
     });
 
     server.use(
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('priceProducts', () => HttpResponse.json(getPriceProducts())),
     );
 
@@ -944,7 +945,7 @@ describe('when backorder messaging is enabled', () => {
     });
 
     server.use(
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('priceProducts', () => HttpResponse.json(getPriceProducts())),
     );
 
@@ -1053,7 +1054,7 @@ describe('when backorder messaging is enabled', () => {
     });
 
     server.use(
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('priceProducts', () => HttpResponse.json(getPriceProducts())),
     );
 

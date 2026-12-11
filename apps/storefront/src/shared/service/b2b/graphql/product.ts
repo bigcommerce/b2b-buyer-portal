@@ -3,6 +3,7 @@ import { channelId, storeHash } from '@/utils/basicConfig';
 import { getActiveCurrencyInfo } from '@/utils/currencyUtils';
 import { convertArrayToGraphql } from '@/utils/graphqlDataConvert';
 
+import { getCatalogProductsByIds } from '../../bc/graphql/catalogProducts';
 import B3Request from '../../request/b3Fetch';
 
 interface ProductPurchasable {
@@ -450,8 +451,19 @@ interface ValidateProductsResponse {
   };
 }
 
-export const searchProducts = (data: CustomFieldItems = {}, suppressSnackbar = false) => {
+export const searchProducts = (
+  data: CustomFieldItems = {},
+  suppressSnackbar = false,
+): Promise<CustomFieldItems> => {
   const { currency_code: currencyCode } = getActiveCurrencyInfo();
+
+  // Lookups by product id are served by the Storefront API. Only keyword search still uses the
+  // B2B `productsSearch` operation.
+  if (!data?.search) {
+    return getCatalogProductsByIds(data?.productIds ?? [], {
+      currencyCode: data?.currencyCode || currencyCode,
+    }).then((productsSearch) => ({ productsSearch }));
+  }
 
   const { featureFlags } = store.getState().global;
   // This feature flag has a different name to the variable, however it is intended to be enabled at

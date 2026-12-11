@@ -14,6 +14,7 @@ import {
   HttpResponse,
   renderWithProviders,
   screen,
+  searchProductsHandler,
   startMockServer,
   stringContainingAll,
   userEvent,
@@ -2695,7 +2696,7 @@ describe('when a personal customer visits an order', () => {
             }),
           ),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
         graphql.mutation('AddItemsToCustomerShoppingList', ({ variables }) =>
           HttpResponse.json(addItemsToCustomerShoppingList({ variables })),
         ),
@@ -2841,7 +2842,7 @@ describe('when a personal customer visits an order', () => {
         graphql.query('CustomerShoppingLists', ({ query }) =>
           HttpResponse.json(getCustomerShoppingLists(query)),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
         graphql.mutation('AddItemsToCustomerShoppingList', ({ variables }) =>
           HttpResponse.json(addItemsToCustomerShoppingList({ variables })),
         ),
@@ -2936,7 +2937,7 @@ describe('when a personal customer visits an order', () => {
             }),
           ),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
         graphql.mutation('AddItemsToCustomerShoppingList', ({ variables }) =>
           HttpResponse.json(addItemsToCustomerShoppingList({ variables })),
         ),
@@ -3052,7 +3053,7 @@ describe('when a personal customer visits an order', () => {
             }),
           ),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
         graphql.mutation('AddItemsToCustomerShoppingList', ({ query, variables }) =>
           HttpResponse.json(addItemsToCustomerShoppingList({ query, variables })),
         ),
@@ -4435,7 +4436,7 @@ describe('when a personal customer visits an order', () => {
         graphql.query('CatalogPicklistModifiers', () =>
           HttpResponse.json(buildPicklistModifiersResponse([parentVariantInfo])),
         ),
-        graphql.query('SearchProducts', () =>
+        searchProductsHandler(() =>
           HttpResponse.json({ data: { productsSearch: [childSearchProduct] } }),
         ),
       );
@@ -4490,7 +4491,7 @@ describe('when a personal customer visits an order', () => {
         graphql.query('CatalogPicklistModifiers', () =>
           HttpResponse.json(buildPicklistModifiersResponse([parentVariantInfo])),
         ),
-        graphql.query('SearchProducts', () =>
+        searchProductsHandler(() =>
           HttpResponse.json({ data: { productsSearch: [childSearchProduct] } }),
         ),
       );

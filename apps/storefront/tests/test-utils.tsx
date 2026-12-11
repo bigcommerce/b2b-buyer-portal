@@ -166,6 +166,7 @@ export {
   buildCatalogInventoryResponse,
   buildPicklistModifiersResponse,
 } from 'tests/builders/catalogInventory';
+export { buildProductsByIdsResponse, searchProductsHandler } from 'tests/builders/productsByIds';
 export {
   buildQuickAddDetailsResponse,
   buildQuickAddResolveResponse,
