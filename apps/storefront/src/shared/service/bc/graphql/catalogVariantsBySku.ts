@@ -12,9 +12,18 @@ import { storefrontGQLRequest } from './client';
  * Rows have the B2B `variantSku` row shape (the fields Quick Add reads) so the forms keep working.
  */
 
-/** Measured on a real store: 5 aliases fit with modifiers, 6 scored 10,116 and failed. */
+/**
+ * Details phase, products per request. Measured on a real store: 5 aliases fit with modifiers,
+ * 6 scored 10,116 and failed.
+ */
 export const QUICK_ADD_SKUS_PER_REQUEST = 6;
 export const QUICK_ADD_SKUS_PER_REQUEST_WITH_MODIFIERS = 5;
+/**
+ * Resolve phase, SKUs per request. Each alias lists up to `RESOLVE_VARIANTS_PER_PRODUCT` variants
+ * (id and sku only). Not yet measured against a real store: size it from `x-bc-graphql-complexity`.
+ */
+export const QUICK_ADD_RESOLVE_SKUS_PER_REQUEST = 4;
+const RESOLVE_VARIANTS_PER_PRODUCT = 250;
 const QUICK_ADD_MAX_PARALLEL_REQUESTS = 4;
 
 type QuickAddVariantRow = CustomFieldItems & {
@@ -67,10 +76,6 @@ interface ProductNode {
   productOptions?: Edges<ProductOptionNode> | null;
 }
 
-interface QuickAddResponse {
-  data?: { site?: Record<string, ProductNode | null> | null } | null;
-}
-
 interface QuickAddModifier {
   id: number;
   type: string;
@@ -93,7 +98,7 @@ const productFields = (includeModifiers: boolean) => `
     hasVariantInventory
     aggregated { availableOnHand }
   }
-  variants(first: 10) {
+  variants(entityIds: $variantIds, first: $variantFirst) {
     edges {
       node {
         entityId
@@ -138,22 +143,43 @@ const productFields = (includeModifiers: boolean) => `
   }
 `;
 
-export const buildQuickAddQuery = (skuCount: number, includeModifiers: boolean) => {
+/** Phase 1: which product and variant does each typed SKU belong to? */
+export const buildQuickAddResolveQuery = (skuCount: number) => {
   const indexes = Array.from({ length: skuCount }, (_, index) => index);
   const variableDefinitions = indexes.map((index) => `$sku${index}: String!`).join(', ');
-  const aliases = indexes.map(
-    (index) => `p${index}: product(sku: $sku${index}) { ...QuickAddProduct }`,
-  );
+  const aliases = indexes.map((index) => `p${index}: product(sku: $sku${index}) { ...Resolved }`);
 
   return `
-query QuickAddBySku(${variableDefinitions}) {
+query QuickAddResolve(${variableDefinitions}) {
   site {
     ${aliases.join('\n    ')}
   }
 }
 
-fragment QuickAddProduct on Product {${productFields(includeModifiers)}}`;
+fragment Resolved on Product {
+  entityId
+  variants(first: ${RESOLVE_VARIANTS_PER_PRODUCT}) {
+    edges { node { entityId sku } }
+  }
+}`;
 };
+
+/** Phase 2: the data Quick Add reads, for exactly the resolved variants. */
+export const buildQuickAddDetailsQuery = (includeModifiers: boolean) => `
+query QuickAddDetails(
+  $productIds: [Int!]!
+  $variantIds: [Int!]!
+  $productFirst: Int!
+  $variantFirst: Int!
+) {
+  site {
+    products(entityIds: $productIds, first: $productFirst) {
+      edges { node { ...QuickAddProduct } }
+    }
+  }
+}
+
+fragment QuickAddProduct on Product {${productFields(includeModifiers)}}`;
 
 const nodesOf = <T>(connection?: Edges<T> | null): T[] =>
   (connection?.edges ?? []).map((edge) => edge.node);
@@ -232,19 +258,13 @@ const toModifier = (option: ProductOptionNode): QuickAddModifier | null => {
   }
 };
 
-const normalizeQuickAddProduct = (
-  product: ProductNode | null | undefined,
-  requestedSku: string,
+type VariantNode = NonNullable<NonNullable<ProductNode['variants']>['edges']>[number]['node'];
+
+const normalizeQuickAddVariant = (
+  product: ProductNode,
+  variant: VariantNode,
   includeModifiers: boolean,
-): QuickAddVariantRow | null => {
-  if (!product) return null;
-
-  const variant = nodesOf(product.variants).find(
-    (item) => item.sku.toUpperCase() === requestedSku.toUpperCase(),
-  );
-
-  if (!variant) return null;
-
+): QuickAddVariantRow => {
   const isTracked = Boolean(product.inventory?.isStockTracked);
   const aggregated = product.inventory?.hasVariantInventory
     ? variant.inventory?.aggregated
@@ -277,6 +297,24 @@ const normalizeQuickAddProduct = (
   return row;
 };
 
+interface ResolveResponse {
+  data?: {
+    site?: Record<
+      string,
+      { entityId: number; variants?: Edges<{ entityId: number; sku: string }> | null } | null
+    > | null;
+  } | null;
+}
+
+interface DetailsResponse {
+  data?: { site?: { products?: Edges<ProductNode> | null } | null } | null;
+}
+
+interface ResolvedVariant {
+  productId: number;
+  variantId: number;
+}
+
 const runWithLimit = async <T, R>(
   items: T[],
   limit: number,
@@ -292,10 +330,42 @@ const runWithLimit = async <T, R>(
   return results;
 };
 
+const resolveVariants = async (skus: string[]): Promise<ResolvedVariant[]> => {
+  const batches = chunk(skus, QUICK_ADD_RESOLVE_SKUS_PER_REQUEST);
+
+  const resolvedPerBatch = await runWithLimit(
+    batches,
+    QUICK_ADD_MAX_PARALLEL_REQUESTS,
+    async (batch) => {
+      const response = await storefrontGQLRequest<ResolveResponse>({
+        query: buildQuickAddResolveQuery(batch.length),
+        variables: Object.fromEntries(batch.map((sku, index) => [`sku${index}`, sku])),
+      });
+
+      return batch.flatMap((sku, index) => {
+        const product = response.data?.site?.[`p${index}`];
+        const variant = nodesOf(product?.variants).find(
+          (item) => item.sku.toUpperCase() === sku.toUpperCase(),
+        );
+
+        return product && variant
+          ? [{ productId: product.entityId, variantId: variant.entityId }]
+          : [];
+      });
+    },
+  );
+
+  return uniqBy(resolvedPerBatch.flat(), (item) => item.variantId);
+};
+
 /**
- * Looks up variants by SKU. SKUs are de-duplicated case-insensitively and sent in requests of
- * `QUICK_ADD_SKUS_PER_REQUEST` (fewer when modifiers are requested); results are merged.
- * SKUs that match no variant are simply absent from the result, like the B2B call.
+ * Looks up variants by SKU in two phases: resolve each SKU to its product and variant, then
+ * fetch the details for exactly those variants. A SKU can belong to any variant of a product, so
+ * it cannot be found by reading a fixed page of the product's variants.
+ *
+ * SKUs are de-duplicated case-insensitively and each phase is split into requests that stay under
+ * the complexity limit; results are merged. SKUs that match no variant are absent from the result,
+ * like the B2B call.
  */
 export const getQuickAddVariantsBySkus = async (
   skus: string[],
@@ -308,8 +378,17 @@ export const getQuickAddVariantsBySkus = async (
 
   if (uniqueSkus.length === 0) return [];
 
+  const resolved = await resolveVariants(uniqueSkus);
+
+  if (resolved.length === 0) return [];
+
+  const variantsByProduct = new Map<number, number[]>();
+  resolved.forEach(({ productId, variantId }) => {
+    variantsByProduct.set(productId, [...(variantsByProduct.get(productId) ?? []), variantId]);
+  });
+
   const batches = chunk(
-    uniqueSkus,
+    [...variantsByProduct.entries()],
     includeModifiers ? QUICK_ADD_SKUS_PER_REQUEST_WITH_MODIFIERS : QUICK_ADD_SKUS_PER_REQUEST,
   );
 
@@ -317,18 +396,25 @@ export const getQuickAddVariantsBySkus = async (
     batches,
     QUICK_ADD_MAX_PARALLEL_REQUESTS,
     async (batch) => {
-      const response = await storefrontGQLRequest<QuickAddResponse>({
-        query: buildQuickAddQuery(batch.length, includeModifiers),
-        variables: Object.fromEntries(batch.map((sku, index) => [`sku${index}`, sku])),
+      const variantIds = batch.flatMap(([, ids]) => ids);
+
+      const response = await storefrontGQLRequest<DetailsResponse>({
+        query: buildQuickAddDetailsQuery(includeModifiers),
+        variables: {
+          productIds: batch.map(([productId]) => productId),
+          variantIds,
+          productFirst: batch.length,
+          variantFirst: Math.max(...batch.map(([, ids]) => ids.length)),
+        },
       });
 
-      return batch
-        .map((sku, index) =>
-          normalizeQuickAddProduct(response.data?.site?.[`p${index}`], sku, includeModifiers),
-        )
-        .filter((row): row is QuickAddVariantRow => row !== null);
+      return nodesOf(response.data?.site?.products).flatMap((product) =>
+        nodesOf(product.variants)
+          .filter((variant) => variantIds.includes(variant.entityId))
+          .map((variant) => normalizeQuickAddVariant(product, variant, includeModifiers)),
+      );
     },
   );
 
-  return uniqBy(rowsPerBatch.flat(), (row) => String(row.variantId));
+  return uniqBy(rowsPerBatch.flat(), (row) => row.variantId);
 };

@@ -249,7 +249,7 @@ describe('when creating or updating the cart', () => {
     });
 
     server.use(
-      graphql.query('GetVariantInfoBySkus', () =>
+      quickAddBySkuHandler(() =>
         HttpResponse.json(buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } })),
       ),
     );
