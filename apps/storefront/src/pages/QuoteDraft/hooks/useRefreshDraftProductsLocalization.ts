@@ -63,15 +63,12 @@ export function useRefreshDraftProductsLocalization(draftQuoteList: QuoteItem[])
       const results = await Promise.all(
         batches.map((ids) =>
           // The refresh is a background improvement: a failure must not show an error toast.
-          searchProducts(
-            {
-              productIds: ids,
-              currencyCode,
-              companyId,
-              customerGroupId,
-            },
-            true,
-          ),
+          searchProducts({
+            productIds: ids,
+            currencyCode,
+            companyId,
+            customerGroupId,
+          }),
         ),
       );
 

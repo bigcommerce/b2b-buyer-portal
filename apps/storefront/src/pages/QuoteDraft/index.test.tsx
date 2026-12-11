@@ -16,6 +16,7 @@ import {
   quickAddBySkuHandler,
   renderWithProviders,
   screen,
+  searchProductsHandler,
   startMockServer,
   stringContainingAll,
   userEvent,
@@ -1120,7 +1121,7 @@ describe('when the user is a B2B customer', () => {
       graphql.query('getQuoteExtraFields', () =>
         HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('priceProducts', ({ variables }) =>
         HttpResponse.json(getPriceProducts(variables)),
       ),
@@ -1275,7 +1276,7 @@ describe('when the user is a B2B customer', () => {
       graphql.query('getQuoteExtraFields', () =>
         HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('priceProducts', ({ variables }) =>
         HttpResponse.json(getPriceProducts(variables)),
       ),
@@ -2104,7 +2105,7 @@ describe('when the user is a B2B customer', () => {
         ),
         graphql.mutation('DeleteCart', ({ variables }) => HttpResponse.json(deleteCart(variables))),
         graphql.query('GetQuoteInfoB2B', () => HttpResponse.json(quote)),
-        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
       );
 
       await waitForElementToBeRemoved(() => screen.queryByText(/loading/i));
@@ -2258,7 +2259,7 @@ describe('when the user is a B2B customer', () => {
           HttpResponse.json({ data: { cart: { deleteCart: { deletedCartEntityId: '12345' } } } }),
         ),
         graphql.query('GetQuoteInfoB2B', () => HttpResponse.json(quote)),
-        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
       );
 
       await waitForElementToBeRemoved(() => screen.queryByText(/loading/i));
@@ -2520,7 +2521,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('getQuoteExtraFields', () =>
             HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
           ),
-          graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+          searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
@@ -2639,7 +2640,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('getQuoteExtraFields', () =>
             HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
           ),
-          graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+          searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
@@ -2762,7 +2763,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('getQuoteExtraFields', () =>
             HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
           ),
-          graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+          searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
@@ -2885,7 +2886,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('getQuoteExtraFields', () =>
             HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
           ),
-          graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+          searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
@@ -3008,7 +3009,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('getQuoteExtraFields', () =>
             HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
           ),
-          graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+          searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
@@ -3116,7 +3117,7 @@ describe('when the user is a B2B customer', () => {
           });
 
         server.use(
-          graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+          searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
@@ -3279,9 +3280,7 @@ describe('when the user is a B2B customer', () => {
             graphql.query('getQuoteExtraFields', () =>
               HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
             ),
-            graphql.query('SearchProducts', ({ query }) =>
-              HttpResponse.json(searchProducts(query)),
-            ),
+            searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
             graphql.query('priceProducts', ({ variables }) =>
               HttpResponse.json(getPriceProducts(variables)),
             ),
@@ -3507,9 +3506,7 @@ describe('when the user is a B2B customer', () => {
             graphql.query('getQuoteExtraFields', () =>
               HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
             ),
-            graphql.query('SearchProducts', ({ query }) =>
-              HttpResponse.json(searchProducts(query)),
-            ),
+            searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
             graphql.query('priceProducts', ({ variables }) =>
               HttpResponse.json(getPriceProducts(variables)),
             ),
@@ -3848,9 +3845,7 @@ describe('when the user is a B2B customer', () => {
             graphql.query('getQuoteExtraFields', () =>
               HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
             ),
-            graphql.query('SearchProducts', ({ query }) =>
-              HttpResponse.json(searchProducts(query)),
-            ),
+            searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
             graphql.query('priceProducts', ({ variables }) =>
               HttpResponse.json(getPriceProducts(variables)),
             ),
@@ -4243,7 +4238,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('getQuoteExtraFields', () =>
             HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
           ),
-          graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+          searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
@@ -4375,7 +4370,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('getQuoteExtraFields', () =>
             HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
           ),
-          graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+          searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
@@ -4511,7 +4506,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('getQuoteExtraFields', () =>
             HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
           ),
-          graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+          searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
@@ -4635,7 +4630,7 @@ describe('when the user is a B2B customer', () => {
           });
 
         server.use(
-          graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+          searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
@@ -4818,7 +4813,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('getQuoteExtraFields', () =>
             HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
           ),
-          graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+          searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
@@ -5020,7 +5015,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('getQuoteExtraFields', () =>
             HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
           ),
-          graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+          searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
@@ -5226,7 +5221,7 @@ describe('when the user is a B2B customer', () => {
           graphql.query('getQuoteExtraFields', () =>
             HttpResponse.json({ data: { quoteExtraFieldsConfig: [] } }),
           ),
-          graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+          searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
@@ -5417,7 +5412,7 @@ describe('when the user is a B2B customer', () => {
           });
 
         server.use(
-          graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+          searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
           graphql.query('priceProducts', ({ variables }) =>
             HttpResponse.json(getPriceProducts(variables)),
           ),
@@ -6029,7 +6024,7 @@ describe('when the user is a B2B customer', () => {
         .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
       server.use(
-        graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+        searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
         graphql.query('priceProducts', ({ variables }) =>
           HttpResponse.json(getPriceProducts(variables)),
         ),
@@ -6139,7 +6134,7 @@ describe('when the user is a B2B customer', () => {
         .thenReturn(buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
       server.use(
-        graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+        searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
         graphql.query('priceProducts', ({ variables }) =>
           HttpResponse.json(getPriceProducts(variables)),
         ),
@@ -6349,7 +6344,7 @@ describe('when the storefront locale differs from the one the draft products wer
     const { productsSearch, quoteInfo } = buildDraftWithProduct('Chaussettes en laine');
 
     server.use(
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json({
           data: {
             productsSearch: [
@@ -6412,7 +6407,7 @@ describe('when the storefront locale differs from the one the draft products wer
     });
 
     server.use(
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json({
           data: {
             productsSearch: [
@@ -6461,7 +6456,7 @@ describe('when the storefront locale differs from the one the draft products wer
     const { productsSearch, quoteInfo } = buildDraftWithProduct('Chaussettes en laine');
 
     server.use(
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json({
           data: {
             productsSearch: [
@@ -6541,7 +6536,7 @@ describe('when the storefront locale differs from the one the draft products wer
     });
 
     server.use(
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json({
           data: {
             productsSearch: [
@@ -6586,7 +6581,7 @@ describe('when the storefront locale differs from the one the draft products wer
     const searchProducts = vi.fn();
 
     server.use(
-      graphql.query('SearchProducts', () => {
+      searchProductsHandler(() => {
         searchProducts();
 
         return HttpResponse.json({ errors: [{ message: 'Search is down' }] }, { status: 500 });
@@ -6612,7 +6607,7 @@ describe('when the storefront locale differs from the one the draft products wer
     const searchProducts = vi.fn();
 
     server.use(
-      graphql.query('SearchProducts', () => {
+      searchProductsHandler(() => {
         searchProducts();
 
         return HttpResponse.json({
@@ -6668,7 +6663,7 @@ describe('when the storefront locale differs from the one the draft products wer
     const searchProducts = vi.fn();
 
     server.use(
-      graphql.query('SearchProducts', () => {
+      searchProductsHandler(() => {
         searchProducts();
 
         return HttpResponse.json({ data: { productsSearch: [] } });
@@ -6696,7 +6691,7 @@ describe('when the storefront locale differs from the one the draft products wer
     const { productsSearch, quoteInfo } = buildDraftWithProduct('Chaussettes en laine');
 
     server.use(
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json({
           data: {
             productsSearch: [

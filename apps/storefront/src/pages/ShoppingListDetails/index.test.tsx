@@ -13,6 +13,7 @@ import {
   quickAddBySkuHandler,
   renderWithProviders,
   screen,
+  searchProductsHandler,
   startMockServer,
   stringContainingAll,
   userEvent,
@@ -392,7 +393,7 @@ it('displays a summary of products within the shopping list', async () => {
 
   server.use(
     graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-    graphql.query('SearchProducts', () =>
+    searchProductsHandler(() =>
       HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
     ),
   );
@@ -441,6 +442,9 @@ it('displays the details of each product', async () => {
     id: lovelySocksProductEdge.node.productId,
     name: lovelySocksProductEdge.node.productName,
     isPriceHidden: false,
+    variants: [
+      buildSearchB2BProductVariantWith({ variant_id: 1, option_values: [], calculated_price: 49 }),
+    ],
     optionsV3: [
       buildSearchB2BProductV3OptionWith({
         display_name: 'Size',
@@ -454,7 +458,7 @@ it('displays the details of each product', async () => {
   const searchProductsQuerySpy = vi.fn();
   server.use(
     graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-    graphql.query('SearchProducts', ({ query }) => {
+    searchProductsHandler(({ query }) => {
       searchProductsQuerySpy(query);
 
       return HttpResponse.json(
@@ -509,7 +513,7 @@ describe('when the user clicks on a product name', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith('WHATEVER_VALUES')),
       ),
     );
@@ -543,7 +547,7 @@ it('shows "Add to list" panel for draft shopping lists', async () => {
 
   server.use(
     graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-    graphql.query('SearchProducts', () =>
+    searchProductsHandler(() =>
       HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
     ),
   );
@@ -573,7 +577,7 @@ it('hides "Add to list" panel from b2b users for rejected shopping lists', async
 
   server.use(
     graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-    graphql.query('SearchProducts', () =>
+    searchProductsHandler(() =>
       HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
     ),
   );
@@ -605,7 +609,7 @@ it('hides "Add to list" panel from b2b users for deleted shopping lists', async 
 
   server.use(
     graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-    graphql.query('SearchProducts', () =>
+    searchProductsHandler(() =>
       HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
     ),
   );
@@ -634,7 +638,7 @@ describe('when user approves a shopping list', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
       graphql.mutation('UpdateB2BShoppingList', ({ variables }) => {
@@ -686,7 +690,7 @@ describe('when user rejects a shopping list', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
       graphql.mutation('UpdateB2BShoppingList', ({ variables }) => {
@@ -746,7 +750,7 @@ describe("when a product's quantity is increased", () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(getShoppingList())),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
       graphql.mutation('B2BUpdateShoppingListItems', () =>
@@ -802,7 +806,7 @@ describe("when a product's quantity is increased", () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(getShoppingList())),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
       graphql.mutation('B2BUpdateShoppingListItems', () =>
@@ -861,7 +865,7 @@ describe('when the user updates the product notes', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(getShoppingList())),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
       graphql.mutation('B2BUpdateShoppingListItems', ({ query }) =>
@@ -925,7 +929,7 @@ describe('when the shopping list is ready for approval', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
     );
@@ -1000,7 +1004,7 @@ describe('when shopping list products verify inventory into add to cart', () => 
     const searchProductsQuerySpy = vi.fn();
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         searchProductsQuerySpy(query);
 
         return HttpResponse.json(
@@ -1104,7 +1108,7 @@ describe('when shopping list products verify inventory into add to cart', () => 
     const searchProductsQuerySpy = vi.fn();
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         searchProductsQuerySpy(query);
 
         return HttpResponse.json(
@@ -1212,7 +1216,7 @@ describe('when shopping list products verify inventory into add to cart', () => 
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         searchProductsQuerySpy(query);
 
         return HttpResponse.json(
@@ -1325,7 +1329,7 @@ describe('Add to quote', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         searchProductsQuerySpy(query);
 
         return HttpResponse.json(
@@ -1456,7 +1460,7 @@ describe('Add to quote', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         searchProductsQuerySpy(query);
 
         return HttpResponse.json(
@@ -1601,7 +1605,7 @@ describe('Add to quote', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', async () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         searchProductsQuerySpy(query);
 
         return HttpResponse.json(
@@ -1738,7 +1742,7 @@ describe('Add to quote', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', async () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         searchProductsQuerySpy(query);
 
         return HttpResponse.json(
@@ -1913,7 +1917,7 @@ describe('CSV upload and add to quote flow', () => {
           }),
         );
       }),
-      graphql.query('SearchProducts', () => {
+      searchProductsHandler(() => {
         const response = {
           data: {
             productsSearch: csvProducts.map((csvProduct) =>
@@ -2161,7 +2165,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProductsQuery(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProductsQuery(query))),
       quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('CatalogInventory', () =>
         HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
@@ -2286,7 +2290,7 @@ describe('when backend validation is enabled', () => {
           }),
         ),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProductsQuery(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProductsQuery(query))),
       quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('CatalogInventory', () =>
         HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
@@ -2407,7 +2411,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProductsQuery(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProductsQuery(query))),
       quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('CatalogInventory', () =>
         HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
@@ -2525,7 +2529,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProductsQuery(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProductsQuery(query))),
       quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('CatalogInventory', () =>
         HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
@@ -2642,7 +2646,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProductsQuery(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProductsQuery(query))),
       quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('CatalogInventory', () =>
         HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
@@ -2802,9 +2806,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) =>
-        HttpResponse.json(searchProductsQuerySpy(query)),
-      ),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProductsQuerySpy(query))),
       quickAddBySkuHandler(() => HttpResponse.json(getVariantInfoBySkus())),
       graphql.query('getCart', () => HttpResponse.json({ data: { site: { cart } } })),
       graphql.mutation('addCartLineItemsTwo', ({ variables }) =>
@@ -2889,7 +2891,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () => HttpResponse.json(searchProductsResponse)),
+      searchProductsHandler(() => HttpResponse.json(searchProductsResponse)),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
       ),
@@ -3025,7 +3027,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () => HttpResponse.json(searchProductsResponse)),
+      searchProductsHandler(() => HttpResponse.json(searchProductsResponse)),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
       ),
@@ -3151,7 +3153,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () => HttpResponse.json(searchProductsResponse)),
+      searchProductsHandler(() => HttpResponse.json(searchProductsResponse)),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
       ),
@@ -3248,7 +3250,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () => HttpResponse.json(searchProductsResponse)),
+      searchProductsHandler(() => HttpResponse.json(searchProductsResponse)),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
       ),
@@ -3350,7 +3352,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () => HttpResponse.json(searchProductsResponse)),
+      searchProductsHandler(() => HttpResponse.json(searchProductsResponse)),
       graphql.query('getCart', () => HttpResponse.json({ data: { site: { cart: null } } })),
       graphql.mutation('createCartSimple', () =>
         HttpResponse.json({
@@ -3422,7 +3424,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () => HttpResponse.json(searchProductsResponse)),
+      searchProductsHandler(() => HttpResponse.json(searchProductsResponse)),
       graphql.query('getCart', () => HttpResponse.json({ data: { site: { cart: null } } })),
       graphql.mutation('createCartSimple', () => HttpResponse.error()),
     );
@@ -3518,7 +3520,7 @@ describe('when backorder messaging is enabled on shopping list products', () => 
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
       quickAddBySkuHandler(({ query }) =>
@@ -3809,7 +3811,7 @@ describe('when a shopping list product is a picklist with a backordered child', 
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(
           buildSearchProductsResponseWith({
             data: { productsSearch: [parentProduct, picklistChildProduct] },
@@ -4033,7 +4035,7 @@ describe('when backorder messaging is enabled in add to list search modal', () =
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         if (/productIds: \[\d/.test(query)) {
           return HttpResponse.json(
             buildSearchProductsResponseWith({ data: { productsSearch: [] } }),
@@ -4317,7 +4319,7 @@ describe('when backorder messaging is enabled in add to list search modal', () =
           }),
         ),
       ),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         if (/productIds: \[\d/.test(query)) {
           return HttpResponse.json(
             buildSearchProductsResponseWith({ data: { productsSearch: [] } }),
@@ -4501,7 +4503,7 @@ describe('when backorder messaging is enabled in add to list search modal', () =
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         if (/productIds: \[\d/.test(query)) {
           return HttpResponse.json(
             buildSearchProductsResponseWith({ data: { productsSearch: [] } }),
@@ -4674,7 +4676,7 @@ describe('when backorder messaging is enabled in choose options dialog', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         if (/productIds: \[\d/.test(query)) {
           return HttpResponse.json(
             buildSearchProductsResponseWith({ data: { productsSearch: [] } }),
@@ -4875,7 +4877,7 @@ describe('when backorder messaging is enabled in choose options dialog', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         if (/productIds: \[\d/.test(query)) {
           return HttpResponse.json({ data: { productsSearch: [picklistChildProduct] } });
         }
@@ -5006,7 +5008,7 @@ describe('when backorder messaging is enabled in choose options dialog', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         if (/productIds: \[\d/.test(query)) {
           return HttpResponse.json({
             data: { productsSearch: [miningPickChildProduct, icePickChildProduct] },
@@ -5090,7 +5092,7 @@ describe('when product translation is enabled and the store has several locales'
       graphql.query('B2BShoppingListDetails', ({ query }) =>
         HttpResponse.json(getShoppingList(query)),
       ),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
     );
