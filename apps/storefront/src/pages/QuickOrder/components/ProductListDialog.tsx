@@ -14,10 +14,7 @@ import { ShoppingListDetailsContext } from '@/pages/ShoppingListDetails/context/
 import { useAppSelector } from '@/store';
 import { ShoppingListProductItem } from '@/types';
 import { snackbar } from '@/utils/b3Tip';
-import {
-  buildVariantSkuDependencyKey,
-  productRequiresChooseOptionsBeforeAdd,
-} from '@/utils/catalogBackorderDisplay';
+import { productRequiresChooseOptionsBeforeAdd } from '@/utils/catalogBackorderDisplay';
 
 interface ProductTableActionProps {
   product: ShoppingListProductItem;
@@ -106,20 +103,21 @@ export default function ProductListDialog(props: ProductListDialogProps) {
   const { isBackorderEnabled, hasAnyBackorderDisplay } = useBackorderStorefrontMessaging();
   const shouldShowBackorderUI = isBackorderEnabled && hasAnyBackorderDisplay;
 
-  const variantSkuDependencyKey = useMemo(
+  const inventoryLookups = useMemo(
     () =>
-      buildVariantSkuDependencyKey(
-        productList
-          .filter((product) => !productRequiresChooseOptionsBeforeAdd(product))
-          .map((product) => product.variants?.[0]?.sku ?? product.sku),
-      ),
+      productList
+        .filter((product) => !productRequiresChooseOptionsBeforeAdd(product))
+        .map((product) => ({
+          productId: product.id,
+          variantId: product.variants?.[0]?.variant_id ?? product.variantId ?? 0,
+        })),
     [productList],
   );
 
   const inventoryBySku = useCatalogInventoryBySku({
     isActive: isOpen,
     enabled: shouldShowBackorderUI,
-    skuDependencyKey: variantSkuDependencyKey,
+    items: inventoryLookups,
   });
 
   const handleCancelClicked = () => {

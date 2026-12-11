@@ -1,9 +1,11 @@
 import { useParams } from 'react-router-dom';
 import { set } from 'lodash-es';
 import {
+  buildCatalogInventoryResponse,
   buildCompanyStateWith,
   builder,
   buildGlobalStateWith,
+  buildPicklistModifiersResponse,
   buildStoreInfoStateWith,
   bulk,
   faker,
@@ -12,6 +14,7 @@ import {
   HttpResponse,
   renderWithProviders,
   screen,
+  searchProductsHandler,
   startMockServer,
   stringContainingAll,
   userEvent,
@@ -337,12 +340,6 @@ interface VariantInfo {
   backorderMessage?: string | null;
 }
 
-interface VariantInfoResponse {
-  data: {
-    variantSku: VariantInfo[];
-  };
-}
-
 const buildVariantInfoWith = builder<VariantInfo>(() => ({
   isStock: faker.helpers.arrayElement(['0', '1']),
   stock: faker.number.int(),
@@ -362,14 +359,6 @@ const buildVariantInfoWith = builder<VariantInfo>(() => ({
   modifiers: [],
   purchasingDisabled: faker.helpers.arrayElement(['0', '1']),
   variantSku: faker.string.uuid(),
-}));
-
-const buildVariantInfoResponseWith = builder<VariantInfoResponse>(() => ({
-  data: {
-    variantSku: bulk(buildVariantInfoWith, 'WHATEVER_VALUES').times(
-      faker.number.int({ min: 1, max: 5 }),
-    ),
-  },
 }));
 
 beforeEach(() => {
@@ -2707,7 +2696,7 @@ describe('when a personal customer visits an order', () => {
             }),
           ),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
         graphql.mutation('AddItemsToCustomerShoppingList', ({ variables }) =>
           HttpResponse.json(addItemsToCustomerShoppingList({ variables })),
         ),
@@ -2853,7 +2842,7 @@ describe('when a personal customer visits an order', () => {
         graphql.query('CustomerShoppingLists', ({ query }) =>
           HttpResponse.json(getCustomerShoppingLists(query)),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
         graphql.mutation('AddItemsToCustomerShoppingList', ({ variables }) =>
           HttpResponse.json(addItemsToCustomerShoppingList({ variables })),
         ),
@@ -2948,7 +2937,7 @@ describe('when a personal customer visits an order', () => {
             }),
           ),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
         graphql.mutation('AddItemsToCustomerShoppingList', ({ variables }) =>
           HttpResponse.json(addItemsToCustomerShoppingList({ variables })),
         ),
@@ -3064,7 +3053,7 @@ describe('when a personal customer visits an order', () => {
             }),
           ),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
         graphql.mutation('AddItemsToCustomerShoppingList', ({ query, variables }) =>
           HttpResponse.json(addItemsToCustomerShoppingList({ query, variables })),
         ),
@@ -3279,6 +3268,8 @@ describe('when a personal customer visits an order', () => {
 
       const variantInfo = buildVariantInfoWith({
         variantSku,
+        productId: String(product.product_id),
+        variantId: String(product.variant_id),
         inventoryTracking: 'variant',
         isStock: '0',
         stock: 100,
@@ -3303,15 +3294,9 @@ describe('when a personal customer visits an order', () => {
             }),
           ),
         ),
-        graphql.query('GetVariantInfoBySkus', ({ query }) => {
-          if (query.includes(`"${variantSku}"`)) {
-            return HttpResponse.json(
-              buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }),
-            );
-          }
-
-          return HttpResponse.json(buildVariantInfoResponseWith({ data: { variantSku: [] } }));
-        }),
+        graphql.query('CatalogInventory', () =>
+          HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
+        ),
         graphql.query('getCart', () => HttpResponse.json({ data: { site: { cart: null } } })),
         graphql.mutation('createCartSimple', ({ variables }) =>
           HttpResponse.json(createCartSimple(variables)),
@@ -3378,6 +3363,8 @@ describe('when a personal customer visits an order', () => {
 
       const variantInfo = buildVariantInfoWith({
         variantSku,
+        productId: String(product.product_id),
+        variantId: String(product.variant_id),
         inventoryTracking: 'variant',
         availableToSell: 2,
         unlimitedBackorder: false,
@@ -3401,15 +3388,9 @@ describe('when a personal customer visits an order', () => {
             }),
           ),
         ),
-        graphql.query('GetVariantInfoBySkus', ({ query }) => {
-          if (query.includes(`"${variantSku}"`)) {
-            return HttpResponse.json(
-              buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }),
-            );
-          }
-
-          return HttpResponse.json(buildVariantInfoResponseWith({ data: { variantSku: [] } }));
-        }),
+        graphql.query('CatalogInventory', () =>
+          HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
+        ),
       );
 
       renderWithProviders(<OrderDetails />, {
@@ -3475,6 +3456,8 @@ describe('when a personal customer visits an order', () => {
 
       const variantInfo = buildVariantInfoWith({
         variantSku,
+        productId: String(skillet.product_id),
+        variantId: String(skillet.variant_id),
         inventoryTracking: 'variant',
         availableToSell: 10,
         unlimitedBackorder: false,
@@ -3496,15 +3479,9 @@ describe('when a personal customer visits an order', () => {
             }),
           ),
         ),
-        graphql.query('GetVariantInfoBySkus', ({ query }) => {
-          if (query.includes(`"${variantSku}"`)) {
-            return HttpResponse.json(
-              buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }),
-            );
-          }
-
-          return HttpResponse.json(buildVariantInfoResponseWith({ data: { variantSku: [] } }));
-        }),
+        graphql.query('CatalogInventory', () =>
+          HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
+        ),
       );
     };
 
@@ -4382,6 +4359,8 @@ describe('when a personal customer visits an order', () => {
 
       const parentVariantInfo = buildVariantInfoWith({
         variantSku: parentSku,
+        productId: String(parentProduct.product_id),
+        variantId: String(parentProduct.variant_id),
         inventoryTracking: 'variant',
         availableToSell: 100,
         unlimitedBackorder: false,
@@ -4398,6 +4377,7 @@ describe('when a personal customer visits an order', () => {
       const childLineItemVariantInfo = buildVariantInfoWith({
         variantSku: childSku,
         productId: String(picklistProductId),
+        variantId: String(childProduct.variant_id),
         inventoryTracking: 'product',
         availableToSell: 10,
         unlimitedBackorder: false,
@@ -4448,14 +4428,15 @@ describe('when a personal customer visits an order', () => {
             }),
           ),
         ),
-        graphql.query('GetVariantInfoBySkus', () =>
+        graphql.query('CatalogInventory', () =>
           HttpResponse.json(
-            buildVariantInfoResponseWith({
-              data: { variantSku: [parentVariantInfo, childLineItemVariantInfo] },
-            }),
+            buildCatalogInventoryResponse([parentVariantInfo, childLineItemVariantInfo]),
           ),
         ),
-        graphql.query('SearchProducts', () =>
+        graphql.query('CatalogPicklistModifiers', () =>
+          HttpResponse.json(buildPicklistModifiersResponse([parentVariantInfo])),
+        ),
+        searchProductsHandler(() =>
           HttpResponse.json({ data: { productsSearch: [childSearchProduct] } }),
         ),
       );
@@ -4502,14 +4483,15 @@ describe('when a personal customer visits an order', () => {
             }),
           ),
         ),
-        graphql.query('GetVariantInfoBySkus', () =>
+        graphql.query('CatalogInventory', () =>
           HttpResponse.json(
-            buildVariantInfoResponseWith({
-              data: { variantSku: [parentVariantInfo, childLineItemVariantInfo] },
-            }),
+            buildCatalogInventoryResponse([parentVariantInfo, childLineItemVariantInfo]),
           ),
         ),
-        graphql.query('SearchProducts', () =>
+        graphql.query('CatalogPicklistModifiers', () =>
+          HttpResponse.json(buildPicklistModifiersResponse([parentVariantInfo])),
+        ),
+        searchProductsHandler(() =>
           HttpResponse.json({ data: { productsSearch: [childSearchProduct] } }),
         ),
       );

@@ -4,6 +4,7 @@ import Cookies from 'js-cookie';
 import { set } from 'lodash-es';
 import {
   act,
+  buildCatalogInventoryResponse,
   buildCompanyStateWith,
   builder,
   buildGlobalStateWith,
@@ -14,8 +15,10 @@ import {
   getUnixTime,
   graphql,
   HttpResponse,
+  quickAddBySkuHandler,
   renderWithProviders,
   screen,
+  searchProductsHandler,
   startMockServer,
   stringContainingAll,
   userEvent,
@@ -489,7 +492,7 @@ it('displays a table with product information', async () => {
     graphql.query('RecentlyOrderedProducts', ({ query }) =>
       HttpResponse.json(getRecentlyOrderedProducts(query)),
     ),
-    graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+    searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
   );
 
   renderWithProviders(<QuickOrder />, { preloadedState });
@@ -558,7 +561,7 @@ it('displays all the information associated with the products', async () => {
     graphql.query('RecentlyOrderedProducts', ({ query }) =>
       HttpResponse.json(getRecentlyOrderedProducts(query)),
     ),
-    graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+    searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
   );
 
   renderWithProviders(<QuickOrder />, { preloadedState });
@@ -626,7 +629,7 @@ it('can change sort order by clicking the table headers', async () => {
     graphql.query('RecentlyOrderedProducts', ({ query }) =>
       HttpResponse.json(getRecentlyOrderedProducts(query)),
     ),
-    graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+    searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
   );
 
   renderWithProviders(<QuickOrder />, { preloadedState });
@@ -706,7 +709,7 @@ it('can filter products by date-range and search', async () => {
     graphql.query('RecentlyOrderedProducts', ({ query }) =>
       HttpResponse.json(getRecentlyOrderedProducts(query)),
     ),
-    graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+    searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
   );
 
   renderWithProviders(<QuickOrder />, { preloadedState });
@@ -767,7 +770,7 @@ it('recalculates product price when quantity is modified', async () => {
     graphql.query('RecentlyOrderedProducts', ({ query }) =>
       HttpResponse.json(getRecentlyOrderedProducts(query)),
     ),
-    graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+    searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
   );
 
   renderWithProviders(<QuickOrder />, { preloadedState });
@@ -828,7 +831,7 @@ it('updates the subtotal when products are selected', async () => {
     graphql.query('RecentlyOrderedProducts', ({ query }) =>
       HttpResponse.json(getRecentlyOrderedProducts(query)),
     ),
-    graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+    searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
   );
 
   renderWithProviders(<QuickOrder />, { preloadedState });
@@ -884,7 +887,7 @@ describe('when the user has permission to purchase but quote/shoppingList are di
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
     );
 
     renderWithProviders(<QuickOrder />, {
@@ -986,7 +989,7 @@ it('adds a product to the cart', async () => {
     graphql.query('RecentlyOrderedProducts', ({ query }) =>
       HttpResponse.json(getRecentlyOrderedProducts(query)),
     ),
-    graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+    searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
     graphql.query('getCart', () => HttpResponse.json(getCart())),
     graphql.mutation('createCartSimple', ({ variables }) =>
       HttpResponse.json(createCartSimple(variables)),
@@ -1061,7 +1064,7 @@ describe('when product purchasing_disabled', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () =>
         HttpResponse.json(buildGetCartWith({ data: { site: { cart: null } } })),
       ),
@@ -1157,7 +1160,7 @@ describe('when product purchasing_disabled', () => {
         graphql.query('RecentlyOrderedProducts', ({ query }) =>
           HttpResponse.json(getRecentlyOrderedProducts(query)),
         ),
-        graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+        searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
         graphql.query('getCart', () => HttpResponse.json(getCart())),
         graphql.mutation('createCartSimple', ({ variables }) =>
           HttpResponse.json(createCartSimple(variables)),
@@ -1242,7 +1245,7 @@ describe('when the product does not have enough stock', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () =>
         HttpResponse.json(buildGetCartWith({ data: { site: { cart: null } } })),
       ),
@@ -1319,7 +1322,7 @@ describe('when the product does not have enough stock', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () =>
         HttpResponse.json(buildGetCartWith({ data: { site: { cart: null } } })),
       ),
@@ -1417,7 +1420,7 @@ describe('when the quantity is not within the min/max', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () =>
         HttpResponse.json(
           buildGetCartWith({
@@ -1498,7 +1501,7 @@ describe('when the quantity is not within the min/max', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () => HttpResponse.json(buildGetCartWith('WHATEVER_VALUES'))),
     );
 
@@ -1556,7 +1559,7 @@ describe('when the quantity is not within the min/max', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () => HttpResponse.json(buildGetCartWith('WHATEVER_VALUES'))),
     );
 
@@ -1627,7 +1630,7 @@ describe('when the quantity is not within the min/max', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () =>
         HttpResponse.json(
           buildGetCartWith({
@@ -1728,7 +1731,7 @@ describe('when the product variant has changed (stale purchased products)', () =
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () =>
         HttpResponse.json(buildGetCartWith({ data: { site: { cart: null } } })),
       ),
@@ -1809,7 +1812,7 @@ describe('when the product variant has changed (stale purchased products)', () =
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () =>
         HttpResponse.json(buildGetCartWith({ data: { site: { cart: null } } })),
       ),
@@ -1858,7 +1861,7 @@ describe('when the product variant has changed (stale purchased products)', () =
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () =>
         HttpResponse.json(buildGetCartWith({ data: { site: { cart: null } } })),
       ),
@@ -1973,7 +1976,7 @@ describe('when the product variant has changed (stale purchased products)', () =
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () =>
         HttpResponse.json(buildGetCartWith({ data: { site: { cart: null } } })),
       ),
@@ -2044,7 +2047,7 @@ describe('when the user has no permissions to purchase but shoppingList and quot
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
     );
 
     renderWithProviders(<QuickOrder />, {
@@ -2113,7 +2116,7 @@ describe('when the user does not have permissions to purchase and shopping list/
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
     );
 
     const preloadedState = {
@@ -2223,7 +2226,7 @@ describe('when adding to quote', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () => HttpResponse.json(buildGetCartWith('WHATEVER_VALUES'))),
     );
 
@@ -2307,7 +2310,7 @@ describe('when adding to quote', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () => HttpResponse.json(buildGetCartWith('WHATEVER_VALUES'))),
       graphql.query('ValidateProduct', ({ variables }) =>
         HttpResponse.json(validateProduct(variables)),
@@ -2414,7 +2417,7 @@ describe('when adding to quote', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () => HttpResponse.json(buildGetCartWith('WHATEVER_VALUES'))),
       graphql.query('priceProducts', () => HttpResponse.json({ data: priceProductsResponse })),
       graphql.query('ValidateProduct', ({ variables }) =>
@@ -2613,7 +2616,7 @@ describe('when adding to quote', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () => HttpResponse.json(buildGetCartWith('WHATEVER_VALUES'))),
       graphql.query('priceProducts', () => HttpResponse.json({ data: priceProductsResponse })),
       graphql.query('ValidateProduct', ({ variables }) =>
@@ -2705,7 +2708,7 @@ describe('when adding to quote', () => {
 
     server.use(
       graphql.query('RecentlyOrderedProducts', () => HttpResponse.json(recentlyOrderedResponse)),
-      graphql.query('SearchProducts', () => HttpResponse.json(searchProductsResponse)),
+      searchProductsHandler(() => HttpResponse.json(searchProductsResponse)),
       graphql.query('getCart', () => HttpResponse.json(buildGetCartWith('WHATEVER_VALUES'))),
       graphql.query('priceProducts', () => HttpResponse.json({ data: priceProductsResponse })),
       graphql.query('ValidateProduct', () => HttpResponse.json(validateProductResponse)),
@@ -2785,7 +2788,7 @@ describe('when adding to quote', () => {
 
     server.use(
       graphql.query('RecentlyOrderedProducts', () => HttpResponse.json(recentlyOrderedResponse)),
-      graphql.query('SearchProducts', () => HttpResponse.json(searchProductsResponse)),
+      searchProductsHandler(() => HttpResponse.json(searchProductsResponse)),
       graphql.query('getCart', () => HttpResponse.json(buildGetCartWith('WHATEVER_VALUES'))),
       graphql.query('priceProducts', () => HttpResponse.json({ data: priceProductsResponse })),
       graphql.query('ValidateProduct', () => HttpResponse.json(validateProductResponse)),
@@ -2908,7 +2911,7 @@ describe('when backorder validation is enabled', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () =>
         HttpResponse.json(buildGetCartWith({ data: { site: { cart: null } } })),
       ),
@@ -3052,7 +3055,7 @@ describe('when backorder validation is enabled', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () => HttpResponse.json(getCart())),
       graphql.query('priceProducts', ({ variables }) =>
         HttpResponse.json(getPriceProducts(variables)),
@@ -3169,7 +3172,7 @@ describe('when backorder validation is enabled', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () =>
         HttpResponse.json(
           buildGetCartWith({
@@ -3330,7 +3333,7 @@ describe('when backorder validation is enabled', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () => HttpResponse.json(getCart())),
       graphql.query('priceProducts', ({ variables }) =>
         HttpResponse.json(getPriceProducts(variables)),
@@ -3460,7 +3463,7 @@ describe('when backorder validation is enabled', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () => HttpResponse.json(getCart())),
       graphql.query('priceProducts', ({ variables }) =>
         HttpResponse.json(getPriceProducts(variables)),
@@ -3551,10 +3554,8 @@ describe('when backorder validation is enabled', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('getCart', () => HttpResponse.json(getCart())),
       graphql.query('ValidateProduct', ({ variables }) =>
         HttpResponse.json(validateProduct(variables)),
@@ -3651,10 +3652,8 @@ describe('when backorder validation is enabled', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('getCart', () => HttpResponse.json(existingCart)),
       graphql.query('ValidateProduct', ({ variables }) =>
         HttpResponse.json(validateProduct(variables)),
@@ -3708,10 +3707,8 @@ describe('when backorder validation is enabled', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('getCart', () => HttpResponse.json(getCart())),
     );
 
@@ -3803,10 +3800,8 @@ describe('when backorder validation is enabled', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('ValidateProduct', ({ variables }) =>
         HttpResponse.json(validateProduct(variables)),
       ),
@@ -3944,10 +3939,8 @@ describe('when backorder validation is enabled', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('ValidateProduct', ({ variables }) =>
         HttpResponse.json(validateProduct(variables)),
       ),
@@ -4040,10 +4033,8 @@ describe('when backorder validation is enabled', () => {
       graphql.query('RecentlyOrderedProducts', () =>
         HttpResponse.json({ data: { orderedProducts: { totalCount: 0, edges: [] } } }),
       ),
-      graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('ValidateProduct', ({ variables }) =>
         HttpResponse.json(validateProduct(variables)),
       ),
@@ -4172,7 +4163,7 @@ describe('when backorder validation is enabled', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.query('getCart', () => HttpResponse.json(getCart())),
       graphql.mutation('createCartSimple', ({ variables }) =>
         HttpResponse.json(createCartSimple(variables)),
@@ -4280,7 +4271,7 @@ describe('when backorder validation is enabled', () => {
         graphql.query('RecentlyOrderedProducts', () =>
           HttpResponse.json(getRecentlyOrderedProducts()),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json(searchProducts())),
+        searchProductsHandler(() => HttpResponse.json(searchProducts())),
         graphql.mutation('ProductUpload', () => HttpResponse.json(csvUpload())),
         graphql.query('getCart', () => HttpResponse.json(getCart())),
         graphql.query('ValidateProducts', ({ variables }) =>
@@ -4398,7 +4389,7 @@ describe('when backorder validation is enabled', () => {
         graphql.query('RecentlyOrderedProducts', () =>
           HttpResponse.json(getRecentlyOrderedProducts()),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json(searchProducts())),
+        searchProductsHandler(() => HttpResponse.json(searchProducts())),
         graphql.mutation('ProductUpload', () => HttpResponse.json(csvUpload())),
         graphql.query('getCart', () => HttpResponse.json(getCart())),
         graphql.query('ValidateProducts', () =>
@@ -4590,7 +4581,7 @@ describe('when backorder validation is enabled', () => {
           graphql.query('RecentlyOrderedProducts', () =>
             HttpResponse.json(getRecentlyOrderedProducts()),
           ),
-          graphql.query('SearchProducts', () => HttpResponse.json(searchProducts())),
+          searchProductsHandler(() => HttpResponse.json(searchProducts())),
           graphql.mutation('ProductUpload', () => HttpResponse.json(csvUpload())),
           graphql.query('getCart', () => HttpResponse.json(getCart())),
           graphql.query('ValidateProducts', ({ variables }) =>
@@ -4713,7 +4704,7 @@ describe('when backorder validation is enabled', () => {
         graphql.query('RecentlyOrderedProducts', () =>
           HttpResponse.json(getRecentlyOrderedProducts()),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json(searchProducts())),
+        searchProductsHandler(() => HttpResponse.json(searchProducts())),
         graphql.mutation('ProductUpload', () => HttpResponse.json(csvUpload())),
         graphql.query('getCart', () => HttpResponse.json(getCart())),
         graphql.query('ValidateProducts', ({ variables }) =>
@@ -4838,7 +4829,7 @@ describe('when backorder validation is enabled', () => {
         graphql.query('RecentlyOrderedProducts', () =>
           HttpResponse.json(getRecentlyOrderedProducts()),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json(searchProducts())),
+        searchProductsHandler(() => HttpResponse.json(searchProducts())),
         graphql.mutation('ProductUpload', () => HttpResponse.json(csvUpload())),
         graphql.query('getCart', () => HttpResponse.json(buildGetCartWith({}))),
         graphql.query('ValidateProducts', ({ variables }) =>
@@ -4984,7 +4975,7 @@ describe('when backorder validation is enabled', () => {
         graphql.query('RecentlyOrderedProducts', () =>
           HttpResponse.json(getRecentlyOrderedProducts()),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json(searchProducts())),
+        searchProductsHandler(() => HttpResponse.json(searchProducts())),
         graphql.mutation('ProductUpload', () => HttpResponse.json(csvUpload())),
         graphql.query('getCart', () => HttpResponse.json(getCart())),
         graphql.query('ValidateProducts', ({ variables }) =>
@@ -5110,7 +5101,7 @@ describe('when backorder validation is enabled', () => {
         graphql.query('RecentlyOrderedProducts', () =>
           HttpResponse.json(getRecentlyOrderedProducts()),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json(searchProducts())),
+        searchProductsHandler(() => HttpResponse.json(searchProducts())),
         graphql.mutation('ProductUpload', () => HttpResponse.json(csvUpload())),
         graphql.query('getCart', () => HttpResponse.json(getCart())),
         graphql.query('ValidateProducts', ({ variables }) =>
@@ -5243,7 +5234,7 @@ describe('when backorder validation is enabled', () => {
         graphql.query('RecentlyOrderedProducts', () =>
           HttpResponse.json(getRecentlyOrderedProducts()),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json(searchProducts())),
+        searchProductsHandler(() => HttpResponse.json(searchProducts())),
         graphql.mutation('ProductUpload', () => HttpResponse.json(csvUpload())),
         graphql.query('getCart', () => HttpResponse.json(getCart())),
         graphql.query('ValidateProducts', ({ variables }) =>
@@ -5372,7 +5363,7 @@ describe('when backorder validation is enabled', () => {
         graphql.query('RecentlyOrderedProducts', () =>
           HttpResponse.json(getRecentlyOrderedProducts()),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json(searchProducts())),
+        searchProductsHandler(() => HttpResponse.json(searchProducts())),
         graphql.mutation('ProductUpload', ({ query }) => HttpResponse.json(productUpload(query))),
         graphql.query('getCart', () => HttpResponse.json(getCart())),
         graphql.query('ValidateProducts', ({ variables }) =>
@@ -5486,6 +5477,8 @@ describe('when backorder messaging is enabled on purchased products', () => {
 
     const variantInfo = buildVariantInfoWith({
       variantSku,
+      productId: String(orderedProduct.node.productId),
+      variantId: String(orderedProduct.node.variantId),
       inventoryTracking: 'variant',
       availableToSell,
       unlimitedBackorder: false,
@@ -5501,9 +5494,14 @@ describe('when backorder messaging is enabled on purchased products', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
+      quickAddBySkuHandler(({ query }) =>
         inventoryFetchFails ? HttpResponse.error() : HttpResponse.json(getVariantInfoBySkus(query)),
+      ),
+      graphql.query('CatalogInventory', () =>
+        inventoryFetchFails
+          ? HttpResponse.error()
+          : HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
     );
 
@@ -5585,6 +5583,8 @@ describe('when backorder messaging is enabled on purchased products', () => {
 
     const variantInfo = buildVariantInfoWith({
       variantSku,
+      productId: String(orderedProduct.node.productId),
+      variantId: String(orderedProduct.node.variantId),
       inventoryTracking: 'variant',
       availableToSell: mainAvailableToSell,
       unlimitedBackorder: false,
@@ -5600,9 +5600,10 @@ describe('when backorder messaging is enabled on purchased products', () => {
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
     );
 
@@ -5846,7 +5847,7 @@ describe('when product translation is enabled and the store has several locales'
       graphql.query('RecentlyOrderedProducts', ({ query }) =>
         HttpResponse.json(getRecentlyOrderedProducts(query)),
       ),
-      graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+      searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
     );
 
     const { store } = renderWithProviders(<QuickOrder />, {

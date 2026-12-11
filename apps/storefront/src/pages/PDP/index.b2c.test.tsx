@@ -11,6 +11,7 @@ import {
   render,
   renderWithProviders,
   screen,
+  searchProductsHandler,
   startMockServer,
   stringContainingAll,
   userEvent,
@@ -125,7 +126,7 @@ describe('stencil', () => {
           }),
         ),
       ),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json({
           data: {
             productsSearch: [
@@ -213,7 +214,7 @@ describe('stencil', () => {
           }),
         ),
       ),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json({
           data: {
             productsSearch: [{ variants: [{ variant_id: 333, sku: 'SKU-123' }] }],
@@ -289,7 +290,7 @@ describe('stencil', () => {
       graphql.mutation('CreateCustomerShoppingList', ({ variables }) =>
         HttpResponse.json(createCustomerShoppingList(variables)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.mutation('AddItemsToCustomerShoppingList', ({ variables }) =>
         HttpResponse.json(addItemsToCustomerShoppingList({ variables })),
       ),
@@ -401,7 +402,7 @@ describe('stencil', () => {
           }),
         ),
       ),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json({
           data: {
             productsSearch: [buildProductSearchResultWith('WHATEVER_VALUES')],
@@ -465,7 +466,7 @@ describe('stencil', () => {
             }),
           ),
         ),
-        graphql.query('SearchProducts', () =>
+        searchProductsHandler(() =>
           HttpResponse.json({
             data: {
               productsSearch: [
@@ -518,7 +519,7 @@ describe('stencil', () => {
             }),
           ),
         ),
-        graphql.query('SearchProducts', () =>
+        searchProductsHandler(() =>
           HttpResponse.json({
             data: {
               productsSearch: [
@@ -590,7 +591,7 @@ describe('other/catalyst', () => {
           }),
         ),
       ),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json({
           data: {
             productsSearch: [
@@ -673,7 +674,7 @@ describe('other/catalyst', () => {
           }),
         ),
       ),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json({
           data: {
             productsSearch: [{ variants: [{ variant_id: 333, sku: 'SKU-123' }] }],
@@ -744,7 +745,7 @@ describe('other/catalyst', () => {
       graphql.mutation('CreateCustomerShoppingList', ({ variables }) =>
         HttpResponse.json(createCustomerShoppingList(variables)),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProducts(query))),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProducts(query))),
       graphql.mutation('AddItemsToCustomerShoppingList', ({ variables }) =>
         HttpResponse.json(addItemsToCustomerShoppingList({ variables })),
       ),
@@ -857,7 +858,7 @@ describe('other/catalyst', () => {
           }),
         ),
       ),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json({
           data: {
             productsSearch: [buildProductSearchResultWith('WHATEVER_VALUES')],
@@ -914,7 +915,7 @@ describe('other/catalyst', () => {
             }),
           ),
         ),
-        graphql.query('SearchProducts', () =>
+        searchProductsHandler(() =>
           HttpResponse.json({
             data: {
               productsSearch: [
@@ -963,7 +964,7 @@ describe('other/catalyst', () => {
             }),
           ),
         ),
-        graphql.query('SearchProducts', () =>
+        searchProductsHandler(() =>
           HttpResponse.json({
             data: {
               productsSearch: [

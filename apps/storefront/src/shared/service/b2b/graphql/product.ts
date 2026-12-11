@@ -3,6 +3,7 @@ import { channelId, storeHash } from '@/utils/basicConfig';
 import { getActiveCurrencyInfo } from '@/utils/currencyUtils';
 import { convertArrayToGraphql } from '@/utils/graphqlDataConvert';
 
+import { getCatalogProductsByIds } from '../../bc/graphql/catalogProducts';
 import B3Request from '../../request/b3Fetch';
 
 interface ProductPurchasable {
@@ -19,37 +20,6 @@ export type CatalogQuickVariantSku = CustomFieldItems & {
   totalOnHand?: number | null;
   backorderMessage?: string | null;
 };
-
-const getVariantInfoBySkusQuery = (skuList: string[]) => `
-query GetVariantInfoBySkus {
-  variantSku (
-    variantSkus: ${convertArrayToGraphql(skuList)},
-    storeHash: "${storeHash}"
-    channelId: ${channelId}
-  ){
-    isStock,
-    stock,
-    calculatedPrice,
-    productId,
-    variantId,
-    baseSku,
-    productName,
-    categories,
-    option,
-    isVisible,
-    minQuantity,
-    maxQuantity,
-    modifiers,
-    purchasingDisabled,
-    variantSku,
-    imageUrl,
-    inventoryTracking,
-    availableToSell,
-    unlimitedBackorder,
-    totalOnHand,
-    backorderMessage,
-  }
-}`;
 
 const getProductPurchasable = ({
   sku = '',
@@ -242,9 +212,6 @@ const productAnonUploadBulkUploadCSV = (data: CustomFieldItems) => `mutation {
     }
   }
 }`;
-
-export const getVariantInfoBySkus = (skuList: string[] = []) =>
-  B3Request.graphqlB2B({ query: getVariantInfoBySkusQuery(skuList) });
 
 export interface B2BProductPurchasableResponse {
   data: {
@@ -484,8 +451,19 @@ interface ValidateProductsResponse {
   };
 }
 
-export const searchProducts = (data: CustomFieldItems = {}, suppressSnackbar = false) => {
+export const searchProducts = (
+  data: CustomFieldItems = {},
+  suppressSnackbar = false,
+): Promise<CustomFieldItems> => {
   const { currency_code: currencyCode } = getActiveCurrencyInfo();
+
+  // Lookups by product id are served by the Storefront API. Only keyword search still uses the
+  // B2B `productsSearch` operation.
+  if (!data?.search) {
+    return getCatalogProductsByIds(data?.productIds ?? [], {
+      currencyCode: data?.currencyCode || currencyCode,
+    }).then((productsSearch) => ({ productsSearch }));
+  }
 
   const { featureFlags } = store.getState().global;
   // This feature flag has a different name to the variable, however it is intended to be enabled at

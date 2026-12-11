@@ -9,6 +9,7 @@ import {
   faker,
   graphql,
   HttpResponse,
+  quickAddBySkuHandler,
   renderWithProviders,
   screen,
   startMockServer,
@@ -207,9 +208,7 @@ it('adds the skus and the quantities to the cart when clicking on the -add to ca
     });
 
   server.use(
-    graphql.query('GetVariantInfoBySkus', ({ query }) =>
-      HttpResponse.json(getVariantInfoBySkus(query)),
-    ),
+    quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
     graphql.query('getCart', () => HttpResponse.json<GetCart>({ data: { site: { cart: null } } })),
     graphql.mutation('createCartSimple', ({ variables }) =>
       HttpResponse.json(createCartSimple(variables)),
@@ -250,7 +249,7 @@ describe('when creating or updating the cart', () => {
     });
 
     server.use(
-      graphql.query('GetVariantInfoBySkus', () =>
+      quickAddBySkuHandler(() =>
         HttpResponse.json(buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } })),
       ),
     );
@@ -437,9 +436,7 @@ it('only clears inputs that are added to the cart, keeps the rest', async () => 
     });
 
   server.use(
-    graphql.query('GetVariantInfoBySkus', ({ query }) =>
-      HttpResponse.json(getVariantInfoBySkus(query)),
-    ),
+    quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
     graphql.query('getCart', () => HttpResponse.json<GetCart>({ data: { site: { cart: null } } })),
     graphql.mutation('createCartSimple', ({ variables }) =>
       HttpResponse.json(createCartSimple(variables)),
@@ -480,7 +477,7 @@ it('only clears inputs that are added to the cart, keeps the rest', async () => 
 
 it('submits the form when pressing enter on either of the inputs', async () => {
   server.use(
-    graphql.query('GetVariantInfoBySkus', () => HttpResponse.json({ data: { variantSku: [] } })),
+    quickAddBySkuHandler(() => HttpResponse.json({ data: { variantSku: [] } })),
     graphql.query('getCart', () => HttpResponse.json<GetCart>({ data: { site: { cart: null } } })),
   );
 
@@ -525,9 +522,7 @@ describe('when there is a problem with some of the skus', () => {
       .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
     server.use(
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
       ),
@@ -569,9 +564,7 @@ describe('when there is a problem with some of the skus', () => {
       .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
     server.use(
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
       ),
@@ -610,9 +603,7 @@ describe('when there is a problem with some of the skus', () => {
       .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
     server.use(
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
       ),
@@ -655,9 +646,7 @@ describe('when there is a problem with some of the skus', () => {
       .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
     server.use(
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
       ),
@@ -691,9 +680,7 @@ describe('when there is a problem with some of the skus', () => {
       .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [] } }));
 
     server.use(
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
-      ),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
       ),
@@ -739,9 +726,7 @@ describe('when there is a problem with some of the skus', () => {
         .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
       server.use(
-        graphql.query('GetVariantInfoBySkus', ({ query }) =>
-          HttpResponse.json(getVariantInfoBySkus(query)),
-        ),
+        quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
         graphql.query('getCart', () =>
           HttpResponse.json<GetCart>(
             buildCartWith({
@@ -802,9 +787,7 @@ describe('when there is a problem with some of the skus', () => {
         .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
       server.use(
-        graphql.query('GetVariantInfoBySkus', ({ query }) =>
-          HttpResponse.json(getVariantInfoBySkus(query)),
-        ),
+        quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
         graphql.query('getCart', () =>
           HttpResponse.json<GetCart>(
             buildCartWith({
@@ -866,9 +849,7 @@ describe('when there is a problem with some of the skus', () => {
         .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [variantInfo] } }));
 
       server.use(
-        graphql.query('GetVariantInfoBySkus', ({ query }) =>
-          HttpResponse.json(getVariantInfoBySkus(query)),
-        ),
+        quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
         graphql.query('getCart', () =>
           HttpResponse.json<GetCart>(
             buildCartWith({
@@ -921,9 +902,7 @@ describe('when there is a problem with some of the skus', () => {
         .thenDo(() => buildVariantInfoResponseWith({ data: { variantSku: [] } }));
 
       server.use(
-        graphql.query('GetVariantInfoBySkus', ({ query }) =>
-          HttpResponse.json(getVariantInfoBySkus(query)),
-        ),
+        quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
         graphql.query('getCart', () =>
           HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
         ),

@@ -9,7 +9,7 @@ import { useBlockPendingAccountViewPrice } from '@/hooks/useBlockPendingAccountV
 import { useIsBackorderEnabled } from '@/hooks/useIsBackorderEnabled';
 import { useLocalizedUrl } from '@/hooks/useLocalizedUrl';
 import { useB3Lang } from '@/lib/lang';
-import { getVariantInfoBySkus } from '@/shared/service/b2b';
+import { getQuickAddVariantsBySkus } from '@/shared/service/bc/graphql/catalogVariantsBySku';
 import { useAppSelector } from '@/store';
 import { snackbar } from '@/utils/b3Tip';
 import b3TriggerCartNumber from '@/utils/b3TriggerCartNumber';
@@ -248,9 +248,7 @@ export default function QuickAdd() {
 
   const getVariantList = async (skus: string[]) => {
     try {
-      const { variantSku: variantInfoList } = await getVariantInfoBySkus(skus);
-
-      return variantInfoList;
+      return await getQuickAddVariantsBySkus(skus);
     } catch (error) {
       return [];
     }
