@@ -14,10 +14,11 @@ import { usePicklistInventory } from '@/hooks/usePicklistInventory';
 import { toOrderBy, useSort } from '@/hooks/useSort';
 import { useB3Lang } from '@/lib/lang';
 import { getOrderedProducts, searchProducts } from '@/shared/service/b2b';
+import type { CatalogQuickVariantSku } from '@/shared/service/b2b/graphql/product';
 import {
-  type CatalogQuickVariantSku,
-  getVariantInfoBySkus,
-} from '@/shared/service/b2b/graphql/product';
+  type CatalogInventoryLookup,
+  getCatalogInventoryByVariants,
+} from '@/shared/service/bc/graphql/catalogInventory';
 import { activeCurrencyInfoSelector, useAppSelector } from '@/store';
 import { ProductInfoType } from '@/types/gql/graphql';
 import b2bGetVariantImageByVariantInfo from '@/utils/b2bGetVariantImageByVariantInfo';
@@ -179,22 +180,20 @@ function QuickOrderTable({
     return map;
   }, [variantInfoList]);
 
-  const fetchInventoryForSkus = useCallback(
-    async (skus: string[]) => {
-      if (!shouldShowBackorderUI || skus.length === 0) return;
+  const fetchInventoryForVariants = useCallback(
+    async (lookups: CatalogInventoryLookup[]) => {
+      if (!shouldShowBackorderUI || lookups.length === 0) return;
 
-      const existingSkus = new Set(
-        variantInfoList.flatMap((row) => (row.variantSku ? [row.variantSku.toUpperCase()] : [])),
+      const existingVariantIds = new Set(variantInfoList.map((row) => String(row.variantId)));
+
+      const newLookups = lookups.filter(
+        ({ variantId }) => Number(variantId) > 0 && !existingVariantIds.has(String(variantId)),
       );
 
-      const newSkus = [...new Set(skus.map((sku) => sku.toUpperCase()))].filter(
-        (sku) => !existingSkus.has(sku),
-      );
-
-      if (newSkus.length === 0) return;
+      if (newLookups.length === 0) return;
 
       try {
-        const { variantSku: nextVariantInfoList = [] } = await getVariantInfoBySkus(newSkus);
+        const nextVariantInfoList = await getCatalogInventoryByVariants(newLookups);
         setVariantInfoList((prev) => [...prev, ...nextVariantInfoList]);
       } catch {
         // Inventory fetch failure should not block the product list
@@ -287,10 +286,11 @@ function QuickOrderTable({
     if (!shouldShowBackorderUI) {
       setPicklistProductIds([]);
     } else if (listProducts?.length) {
-      const skus = listProducts
-        .map((item) => item.node.variantSku)
-        .filter((sku): sku is string => Boolean(sku));
-      fetchInventoryForSkus(skus).catch(() => {
+      const lookups = listProducts.map((item) => ({
+        productId: item.node.productId,
+        variantId: item.node.variantId,
+      }));
+      fetchInventoryForVariants(lookups).catch(() => {
         // Inventory fetch failure should not block the product list
       });
 

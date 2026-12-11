@@ -162,6 +162,15 @@ export { default as userEvent } from '@testing-library/user-event';
 
 export { builder, bulk } from 'tests/builder';
 export { buildSfGqlMoneyWith } from 'tests/builders/sfGqlMoneyBuilder';
+export {
+  buildCatalogInventoryResponse,
+  buildPicklistModifiersResponse,
+} from 'tests/builders/catalogInventory';
+export {
+  buildQuickAddDetailsResponse,
+  buildQuickAddResolveResponse,
+  quickAddBySkuHandler,
+} from 'tests/builders/quickAddVariants';
 export * from 'tests/storeStateBuilders';
 export * from 'tests/quoteBuilders';
 export { faker } from '@faker-js/faker';

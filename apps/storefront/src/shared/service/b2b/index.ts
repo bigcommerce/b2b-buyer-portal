@@ -46,7 +46,6 @@ import {
 import {
   B2BProductsBulkUploadCSV,
   BcProductsBulkUploadCSV,
-  getVariantInfoBySkus,
   guestProductsBulkUploadCSV,
   searchProducts,
 } from './graphql/product';
@@ -170,7 +169,6 @@ export {
   getStorefrontConfigWithCompanyHierarchy,
   startUserMasqueradingCompany,
   endUserMasqueradingCompany,
-  getVariantInfoBySkus,
   getCompanyCreditConfig,
   getCurrencies,
   getOrderStatusType,
