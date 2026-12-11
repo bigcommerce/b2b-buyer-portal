@@ -166,7 +166,11 @@ export {
   buildCatalogInventoryResponse,
   buildPicklistModifiersResponse,
 } from 'tests/builders/catalogInventory';
-export { buildQuickAddResponse, quickAddBySkuHandler } from 'tests/builders/quickAddVariants';
+export {
+  buildQuickAddDetailsResponse,
+  buildQuickAddResolveResponse,
+  quickAddBySkuHandler,
+} from 'tests/builders/quickAddVariants';
 export * from 'tests/storeStateBuilders';
 export * from 'tests/quoteBuilders';
 export { faker } from '@faker-js/faker';

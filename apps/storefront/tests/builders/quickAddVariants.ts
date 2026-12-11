@@ -141,46 +141,79 @@ const toProductNode = (row: LegacyQuickAddRow) => {
   };
 };
 
-/** Builds the `QuickAddBySku` response: alias `p<n>` holds the row for the n-th requested SKU. */
-export const buildQuickAddResponse = (skus: string[], rows: LegacyQuickAddRow[]) => ({
+const findRow = (rows: LegacyQuickAddRow[], sku: string) =>
+  rows.find((item) => item.variantSku.toUpperCase() === sku.toUpperCase());
+
+/** `QuickAddResolve` response: alias `p<n>` holds the product and variant of the n-th SKU. */
+export const buildQuickAddResolveResponse = (skus: string[], rows: LegacyQuickAddRow[]) => ({
   data: {
     site: Object.fromEntries(
       skus.map((sku, index) => {
-        const row = rows.find((item) => item.variantSku.toUpperCase() === sku.toUpperCase());
+        const row = findRow(rows, sku);
 
-        return [`p${index}`, row ? toProductNode(row) : null];
+        return [
+          `p${index}`,
+          row
+            ? {
+                entityId: Number(row.productId),
+                variants: {
+                  edges: [{ node: { entityId: Number(row.variantId), sku: row.variantSku } }],
+                },
+              }
+            : null,
+        ];
       }),
     ),
   },
 });
 
+/** `QuickAddDetails` response for the given rows. */
+export const buildQuickAddDetailsResponse = (rows: LegacyQuickAddRow[]) => ({
+  data: { site: { products: { edges: rows.map((row) => ({ node: toProductNode(row) })) } } },
+});
+
 type LegacyResolver = (info: { query: string }) => unknown;
 
 /**
- * Drop-in for `graphql.query('GetVariantInfoBySkus', resolver)`: the resolver still receives a
- * `variantSkus: ["A","B"]` string and returns the legacy response, which is converted.
+ * Drop-in for `graphql.query('GetVariantInfoBySkus', resolver)`. The resolver still receives a
+ * `variantSkus: ["A","B"]` string and returns the legacy response; both Quick Add requests
+ * (`QuickAddResolve`, then `QuickAddDetails`) are answered from the rows it returned.
  */
-export const quickAddBySkuHandler = (resolver: LegacyResolver) =>
-  graphql.query('QuickAddBySku', async ({ variables }) => {
-    const skus = Object.keys(variables)
-      .filter((key) => key.startsWith('sku'))
-      .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)))
-      .map((key) => String(variables[key]));
+export const quickAddBySkuHandler = (resolver: LegacyResolver) => {
+  const rowsByVariantId = new Map<number, LegacyQuickAddRow>();
 
-    const legacy = (await resolver({
-      query: `variantSkus: [${skus.map((sku) => `"${sku}"`).join(',')}],`,
-    })) as Response | undefined;
+  return graphql.operation(async ({ operationName, variables }) => {
+    if (operationName === 'QuickAddResolve') {
+      const skus = Object.keys(variables)
+        .filter((key) => key.startsWith('sku'))
+        .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)))
+        .map((key) => String(variables[key]));
 
-    if (!legacy) {
-      return HttpResponse.json({ data: { site: {} } });
+      const legacy = (await resolver({
+        query: `variantSkus: [${skus.map((sku) => `"${sku}"`).join(',')}],`,
+      })) as Response | undefined;
+
+      if (legacy?.type === 'error') {
+        // Network failure from the legacy mock: pass it through untouched.
+        return legacy as never;
+      }
+
+      const body = legacy ? await legacy.clone().json() : undefined;
+      const rows: LegacyQuickAddRow[] = body?.data?.variantSku ?? [];
+
+      rows.forEach((row) => rowsByVariantId.set(Number(row.variantId), row));
+
+      return HttpResponse.json(buildQuickAddResolveResponse(skus, rows));
     }
 
-    if (legacy.type === 'error') {
-      // Network failure from the legacy mock: pass it through untouched.
-      return legacy as never;
+    if (operationName === 'QuickAddDetails') {
+      const variantIds = (variables.variantIds as number[]) ?? [];
+      const rows = variantIds.flatMap((id) => rowsByVariantId.get(id) ?? []);
+
+      return HttpResponse.json(buildQuickAddDetailsResponse(rows));
     }
 
-    const body = await legacy.clone().json();
-
-    return HttpResponse.json(buildQuickAddResponse(skus, body?.data?.variantSku ?? []));
+    // Not a Quick Add request: let other handlers answer it.
+    return undefined;
   });
+};
