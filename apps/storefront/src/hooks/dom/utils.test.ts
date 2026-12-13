@@ -1,4 +1,11 @@
-import { builder, faker, graphql, HttpResponse, startMockServer } from 'tests/test-utils';
+import {
+  builder,
+  faker,
+  graphql,
+  HttpResponse,
+  searchProductsHandler,
+  startMockServer,
+} from 'tests/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { when } from 'vitest-when';
 
@@ -224,7 +231,7 @@ beforeEach(() => {
     graphql.query('priceProducts', async ({ variables }) =>
       HttpResponse.json({ data: { priceProducts: [priceProduct(variables)] } }),
     ),
-    graphql.query('SearchProducts', ({ query }) =>
+    searchProductsHandler(({ query }) =>
       HttpResponse.json({
         data: {
           productsSearch: [searchProduct(query)],
@@ -437,9 +444,7 @@ describe('addProductFromProductPageToQuote', () => {
   });
 
   it('logs error when exception is thrown', async () => {
-    server.use(
-      graphql.query('SearchProducts', () => HttpResponse.json({ errors: [{ message: 'test' }] })),
-    );
+    server.use(searchProductsHandler(() => HttpResponse.json({ errors: [{ message: 'test' }] })));
 
     createDOM({ productId: 123, qty: 1, sku: 'SKU123' });
 

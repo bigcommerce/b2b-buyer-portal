@@ -14,6 +14,7 @@ import {
   HttpResponse,
   renderWithProviders,
   screen,
+  searchProductsHandler,
   startMockServer,
   stringContainingAll,
   userEvent,
@@ -3113,7 +3114,7 @@ describe('Order detail path with unified SF GQL flag ON', () => {
             }),
           ),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
         graphql.mutation('AddItemsToCustomerShoppingList', ({ variables }) =>
           HttpResponse.json(addItemsToCustomerShoppingList({ variables })),
         ),
@@ -3262,7 +3263,7 @@ describe('Order detail path with unified SF GQL flag ON', () => {
         graphql.query('CustomerShoppingLists', ({ query }) =>
           HttpResponse.json(getCustomerShoppingLists(query)),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
         graphql.mutation('AddItemsToCustomerShoppingList', ({ variables }) =>
           HttpResponse.json(addItemsToCustomerShoppingList({ variables })),
         ),
@@ -3368,7 +3369,7 @@ describe('Order detail path with unified SF GQL flag ON', () => {
             }),
           ),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
         graphql.mutation('AddItemsToCustomerShoppingList', ({ variables }) =>
           HttpResponse.json(addItemsToCustomerShoppingList({ variables })),
         ),
@@ -3485,7 +3486,7 @@ describe('Order detail path with unified SF GQL flag ON', () => {
             }),
           ),
         ),
-        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        searchProductsHandler(() => HttpResponse.json({ data: { productsSearch: [] } })),
         graphql.mutation('AddItemsToCustomerShoppingList', ({ query, variables }) =>
           HttpResponse.json(addItemsToCustomerShoppingList({ query, variables })),
         ),

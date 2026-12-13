@@ -7,7 +7,7 @@ import CustomButton from '@/components/button/CustomButton';
 import B3Spin from '@/components/spin/B3Spin';
 import { useBlockPendingAccountViewPrice } from '@/hooks/useBlockPendingAccountViewPrice';
 import { useB3Lang } from '@/lib/lang';
-import { getVariantInfoBySkus } from '@/shared/service/b2b';
+import { getQuickAddVariantsBySkus } from '@/shared/service/bc/graphql/catalogVariantsBySku';
 import { useAppSelector } from '@/store';
 import { compareOption } from '@/utils/b3Product/b3Product';
 import { getAllModifierDefaultValue, getQuickAddRowFields } from '@/utils/b3Product/shared/config';
@@ -289,9 +289,7 @@ export default function QuickAdd(props: AddToListContentProps) {
 
   const getVariantList = async (skus: string[]) => {
     try {
-      const { variantSku: variantInfoList } = await getVariantInfoBySkus(skus);
-
-      return variantInfoList;
+      return await getQuickAddVariantsBySkus(skus, { includeModifiers: true });
     } catch (error) {
       return [];
     }

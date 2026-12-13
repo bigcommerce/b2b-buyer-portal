@@ -2,6 +2,7 @@ import { useParams } from 'react-router-dom';
 import { set } from 'lodash-es';
 import {
   act,
+  buildCatalogInventoryResponse,
   buildCompanyStateWith,
   builder,
   buildGlobalStateWith,
@@ -9,8 +10,10 @@ import {
   faker,
   graphql,
   HttpResponse,
+  quickAddBySkuHandler,
   renderWithProviders,
   screen,
+  searchProductsHandler,
   startMockServer,
   stringContainingAll,
   userEvent,
@@ -390,7 +393,7 @@ it('displays a summary of products within the shopping list', async () => {
 
   server.use(
     graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-    graphql.query('SearchProducts', () =>
+    searchProductsHandler(() =>
       HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
     ),
   );
@@ -417,6 +420,7 @@ it('displays the details of each product', async () => {
       productName: 'Lovely socks',
       productId: 73737,
       variantSku: 'LVLY-SK-123',
+      variantId: 7001,
       productNote: 'Decorative wool socks',
       primaryImage: 'https://example.com/socks.jpg',
       basePrice: '49.00',
@@ -438,6 +442,9 @@ it('displays the details of each product', async () => {
     id: lovelySocksProductEdge.node.productId,
     name: lovelySocksProductEdge.node.productName,
     isPriceHidden: false,
+    variants: [
+      buildSearchB2BProductVariantWith({ variant_id: 1, option_values: [], calculated_price: 49 }),
+    ],
     optionsV3: [
       buildSearchB2BProductV3OptionWith({
         display_name: 'Size',
@@ -451,7 +458,7 @@ it('displays the details of each product', async () => {
   const searchProductsQuerySpy = vi.fn();
   server.use(
     graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-    graphql.query('SearchProducts', ({ query }) => {
+    searchProductsHandler(({ query }) => {
       searchProductsQuerySpy(query);
 
       return HttpResponse.json(
@@ -506,7 +513,7 @@ describe('when the user clicks on a product name', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith('WHATEVER_VALUES')),
       ),
     );
@@ -540,7 +547,7 @@ it('shows "Add to list" panel for draft shopping lists', async () => {
 
   server.use(
     graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-    graphql.query('SearchProducts', () =>
+    searchProductsHandler(() =>
       HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
     ),
   );
@@ -570,7 +577,7 @@ it('hides "Add to list" panel from b2b users for rejected shopping lists', async
 
   server.use(
     graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-    graphql.query('SearchProducts', () =>
+    searchProductsHandler(() =>
       HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
     ),
   );
@@ -602,7 +609,7 @@ it('hides "Add to list" panel from b2b users for deleted shopping lists', async 
 
   server.use(
     graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-    graphql.query('SearchProducts', () =>
+    searchProductsHandler(() =>
       HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
     ),
   );
@@ -631,7 +638,7 @@ describe('when user approves a shopping list', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
       graphql.mutation('UpdateB2BShoppingList', ({ variables }) => {
@@ -683,7 +690,7 @@ describe('when user rejects a shopping list', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
       graphql.mutation('UpdateB2BShoppingList', ({ variables }) => {
@@ -743,7 +750,7 @@ describe("when a product's quantity is increased", () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(getShoppingList())),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
       graphql.mutation('B2BUpdateShoppingListItems', () =>
@@ -799,7 +806,7 @@ describe("when a product's quantity is increased", () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(getShoppingList())),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
       graphql.mutation('B2BUpdateShoppingListItems', () =>
@@ -858,7 +865,7 @@ describe('when the user updates the product notes', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(getShoppingList())),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
       graphql.mutation('B2BUpdateShoppingListItems', ({ query }) =>
@@ -922,7 +929,7 @@ describe('when the shopping list is ready for approval', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
     );
@@ -943,6 +950,8 @@ describe('when shopping list products verify inventory into add to cart', () => 
 
     const variantInfo = buildVariantInfoWith({
       variantSku: 'LVLY-SK-123',
+      productId: '73737',
+      variantId: '7001',
       minQuantity: 0,
       purchasingDisabled: '0',
       isStock: '1',
@@ -958,6 +967,7 @@ describe('when shopping list products verify inventory into add to cart', () => 
         productName: 'Lovely socks',
         productId: 73737,
         variantSku: 'LVLY-SK-123',
+        variantId: 7001,
         productNote: 'Decorative wool socks',
         primaryImage: 'https://example.com/socks.jpg',
         basePrice: '49.00',
@@ -994,15 +1004,16 @@ describe('when shopping list products verify inventory into add to cart', () => 
     const searchProductsQuerySpy = vi.fn();
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         searchProductsQuerySpy(query);
 
         return HttpResponse.json(
           buildSearchProductsResponseWith({ data: { productsSearch: [lovelySocksSearchProduct] } }),
         );
       }),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
@@ -1043,6 +1054,8 @@ describe('when shopping list products verify inventory into add to cart', () => 
 
     const variantInfo = buildVariantInfoWith({
       variantSku: 'LVLY-SK-123',
+      productId: '73737',
+      variantId: '7001',
       minQuantity: 3,
       purchasingDisabled: '0',
       isStock: '1',
@@ -1058,6 +1071,7 @@ describe('when shopping list products verify inventory into add to cart', () => 
         productName: 'Lovely socks',
         productId: 73737,
         variantSku: 'LVLY-SK-123',
+        variantId: 7001,
         productNote: 'Decorative wool socks',
         primaryImage: 'https://example.com/socks.jpg',
         basePrice: '49.00',
@@ -1094,15 +1108,16 @@ describe('when shopping list products verify inventory into add to cart', () => 
     const searchProductsQuerySpy = vi.fn();
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         searchProductsQuerySpy(query);
 
         return HttpResponse.json(
           buildSearchProductsResponseWith({ data: { productsSearch: [lovelySocksSearchProduct] } }),
         );
       }),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
@@ -1143,6 +1158,8 @@ describe('when shopping list products verify inventory into add to cart', () => 
 
     const variantInfo = buildVariantInfoWith({
       variantSku: 'LVLY-SK-123',
+      productId: '73737',
+      variantId: '7001',
       maxQuantity: 3,
       purchasingDisabled: '0',
       isStock: '1',
@@ -1158,6 +1175,7 @@ describe('when shopping list products verify inventory into add to cart', () => 
         productName: 'Lovely socks',
         productId: 73737,
         variantSku: 'LVLY-SK-123',
+        variantId: 7001,
         productNote: 'Decorative wool socks',
         primaryImage: 'https://example.com/socks.jpg',
         basePrice: '49.00',
@@ -1198,15 +1216,16 @@ describe('when shopping list products verify inventory into add to cart', () => 
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         searchProductsQuerySpy(query);
 
         return HttpResponse.json(
           buildSearchProductsResponseWith({ data: { productsSearch: [lovelySocksSearchProduct] } }),
         );
       }),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
@@ -1251,6 +1270,8 @@ describe('Add to quote', () => {
 
     const variantInfo = buildVariantInfoWith({
       variantSku: 'LVLY-SK-123',
+      productId: '73737',
+      variantId: '7001',
       maxQuantity: 3,
       purchasingDisabled: '0',
       isStock: '1',
@@ -1266,6 +1287,7 @@ describe('Add to quote', () => {
         productName: 'Lovely socks',
         productId: 73737,
         variantSku: 'LVLY-SK-123',
+        variantId: 7001,
         productNote: 'Decorative wool socks',
         primaryImage: 'https://example.com/socks.jpg',
         basePrice: '49.00',
@@ -1307,15 +1329,16 @@ describe('Add to quote', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         searchProductsQuerySpy(query);
 
         return HttpResponse.json(
           buildSearchProductsResponseWith({ data: { productsSearch: [lovelySocksSearchProduct] } }),
         );
       }),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
@@ -1356,6 +1379,8 @@ describe('Add to quote', () => {
 
     const variantInfo = buildVariantInfoWith({
       variantSku: 'LVLY-SK-123',
+      productId: '73737',
+      variantId: '7001',
       maxQuantity: 3,
       purchasingDisabled: '0',
       isStock: '1',
@@ -1371,6 +1396,7 @@ describe('Add to quote', () => {
         productName: 'Lovely socks',
         productId: 73737,
         variantSku: 'LVLY-SK-123',
+        variantId: 7001,
         productNote: 'Decorative wool socks',
         primaryImage: 'https://example.com/socks.jpg',
         basePrice: '49.00',
@@ -1434,15 +1460,16 @@ describe('Add to quote', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         searchProductsQuerySpy(query);
 
         return HttpResponse.json(
           buildSearchProductsResponseWith({ data: { productsSearch: [lovelySocksSearchProduct] } }),
         );
       }),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
@@ -1491,6 +1518,8 @@ describe('Add to quote', () => {
 
     const variantInfo = buildVariantInfoWith({
       variantSku: 'LVLY-SK-123',
+      productId: '73737',
+      variantId: '7001',
       maxQuantity: 3,
       purchasingDisabled: '0',
       isStock: '1',
@@ -1506,6 +1535,7 @@ describe('Add to quote', () => {
         productName: 'Lovely socks',
         productId: 73737,
         variantSku: 'LVLY-SK-123',
+        variantId: 7001,
         productNote: 'Decorative wool socks',
         primaryImage: 'https://example.com/socks.jpg',
         basePrice: '49.00',
@@ -1575,15 +1605,16 @@ describe('Add to quote', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', async () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         searchProductsQuerySpy(query);
 
         return HttpResponse.json(
           buildSearchProductsResponseWith({ data: { productsSearch: [lovelySocksSearchProduct] } }),
         );
       }),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
@@ -1624,6 +1655,8 @@ describe('Add to quote', () => {
 
     const variantInfo = buildVariantInfoWith({
       variantSku: 'LVLY-SK-123',
+      productId: '73737',
+      variantId: '7001',
       maxQuantity: 3,
       purchasingDisabled: '0',
       isStock: '1',
@@ -1639,6 +1672,7 @@ describe('Add to quote', () => {
         productName: 'Lovely socks',
         productId: 73737,
         variantSku: 'LVLY-SK-123',
+        variantId: 7001,
         productNote: 'Decorative wool socks',
         primaryImage: 'https://example.com/socks.jpg',
         basePrice: '49.00',
@@ -1708,15 +1742,16 @@ describe('Add to quote', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', async () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         searchProductsQuerySpy(query);
 
         return HttpResponse.json(
           buildSearchProductsResponseWith({ data: { productsSearch: [lovelySocksSearchProduct] } }),
         );
       }),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
@@ -1882,7 +1917,7 @@ describe('CSV upload and add to quote flow', () => {
           }),
         );
       }),
-      graphql.query('SearchProducts', () => {
+      searchProductsHandler(() => {
         const response = {
           data: {
             productsSearch: csvProducts.map((csvProduct) =>
@@ -1903,7 +1938,7 @@ describe('CSV upload and add to quote flow', () => {
         };
         return HttpResponse.json(response);
       }),
-      graphql.query('GetVariantInfoBySkus', () => {
+      quickAddBySkuHandler(() => {
         const response = buildVariantInfoResponseWith({
           data: {
             variantSku: csvProducts.map((csvProduct) =>
@@ -2051,6 +2086,8 @@ describe('when backend validation is enabled', () => {
 
     const variantInfo = buildVariantInfoWith({
       variantSku: 'LVLY-SK-123',
+      productId: '73737',
+      variantId: '7001',
       inventoryTracking: 'product',
       availableToSell: 4,
       unlimitedBackorder: false,
@@ -2067,6 +2104,7 @@ describe('when backend validation is enabled', () => {
         productName: 'Lovely socks',
         productId: 73737,
         variantSku: 'LVLY-SK-123',
+        variantId: 7001,
         quantity: 4,
       },
     });
@@ -2127,9 +2165,10 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProductsQuery(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProductsQuery(query))),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
@@ -2185,6 +2224,7 @@ describe('when backend validation is enabled', () => {
         productName: 'Lovely socks',
         productId: 73737,
         variantSku: 'LVLY-SK-123',
+        variantId: 7001,
         quantity: 4,
       },
     });
@@ -2250,9 +2290,10 @@ describe('when backend validation is enabled', () => {
           }),
         ),
       ),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProductsQuery(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProductsQuery(query))),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
@@ -2309,6 +2350,7 @@ describe('when backend validation is enabled', () => {
         productName: 'Lovely socks',
         productId: 73737,
         variantSku: 'LVLY-SK-123',
+        variantId: 7001,
         quantity: 2,
       },
     });
@@ -2369,9 +2411,10 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProductsQuery(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProductsQuery(query))),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
@@ -2424,6 +2467,7 @@ describe('when backend validation is enabled', () => {
         productName: 'Lovely socks',
         productId: 73737,
         variantSku: 'LVLY-SK-123',
+        variantId: 7001,
         quantity: 4,
       },
     });
@@ -2485,9 +2529,10 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProductsQuery(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProductsQuery(query))),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
@@ -2540,6 +2585,7 @@ describe('when backend validation is enabled', () => {
         productName: 'Lovely socks',
         productId: 73737,
         variantSku: 'LVLY-SK-123',
+        variantId: 7001,
         quantity: 2,
       },
     });
@@ -2600,9 +2646,10 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => HttpResponse.json(searchProductsQuery(query))),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
-        HttpResponse.json(getVariantInfoBySkus(query)),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProductsQuery(query))),
+      quickAddBySkuHandler(({ query }) => HttpResponse.json(getVariantInfoBySkus(query))),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
@@ -2759,10 +2806,8 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) =>
-        HttpResponse.json(searchProductsQuerySpy(query)),
-      ),
-      graphql.query('GetVariantInfoBySkus', () => HttpResponse.json(getVariantInfoBySkus())),
+      searchProductsHandler(({ query }) => HttpResponse.json(searchProductsQuerySpy(query))),
+      quickAddBySkuHandler(() => HttpResponse.json(getVariantInfoBySkus())),
       graphql.query('getCart', () => HttpResponse.json({ data: { site: { cart } } })),
       graphql.mutation('addCartLineItemsTwo', ({ variables }) =>
         addCartLineItemsMutation(variables),
@@ -2846,7 +2891,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () => HttpResponse.json(searchProductsResponse)),
+      searchProductsHandler(() => HttpResponse.json(searchProductsResponse)),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
       ),
@@ -2982,7 +3027,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () => HttpResponse.json(searchProductsResponse)),
+      searchProductsHandler(() => HttpResponse.json(searchProductsResponse)),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
       ),
@@ -3108,7 +3153,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () => HttpResponse.json(searchProductsResponse)),
+      searchProductsHandler(() => HttpResponse.json(searchProductsResponse)),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
       ),
@@ -3205,7 +3250,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () => HttpResponse.json(searchProductsResponse)),
+      searchProductsHandler(() => HttpResponse.json(searchProductsResponse)),
       graphql.query('getCart', () =>
         HttpResponse.json<GetCart>({ data: { site: { cart: null } } }),
       ),
@@ -3307,7 +3352,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () => HttpResponse.json(searchProductsResponse)),
+      searchProductsHandler(() => HttpResponse.json(searchProductsResponse)),
       graphql.query('getCart', () => HttpResponse.json({ data: { site: { cart: null } } })),
       graphql.mutation('createCartSimple', () =>
         HttpResponse.json({
@@ -3379,7 +3424,7 @@ describe('when backend validation is enabled', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () => HttpResponse.json(searchProductsResponse)),
+      searchProductsHandler(() => HttpResponse.json(searchProductsResponse)),
       graphql.query('getCart', () => HttpResponse.json({ data: { site: { cart: null } } })),
       graphql.mutation('createCartSimple', () => HttpResponse.error()),
     );
@@ -3440,6 +3485,7 @@ describe('when backorder messaging is enabled on shopping list products', () => 
       node: {
         productName: 'Bistro Pro Literide Clog',
         productId: 73737,
+        variantId: 7001,
         variantSku,
         quantity: 1,
         basePrice: '100',
@@ -3459,6 +3505,8 @@ describe('when backorder messaging is enabled on shopping list products', () => 
 
     const variantInfo = buildVariantInfoWith({
       variantSku,
+      productId: '73737',
+      variantId: '7001',
       inventoryTracking: 'variant',
       availableToSell,
       unlimitedBackorder: false,
@@ -3472,11 +3520,16 @@ describe('when backorder messaging is enabled on shopping list products', () => 
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
-      graphql.query('GetVariantInfoBySkus', ({ query }) =>
+      quickAddBySkuHandler(({ query }) =>
         inventoryFetchFails ? HttpResponse.error() : HttpResponse.json(getVariantInfoBySkus(query)),
+      ),
+      graphql.query('CatalogInventory', () =>
+        inventoryFetchFails
+          ? HttpResponse.error()
+          : HttpResponse.json(buildCatalogInventoryResponse([variantInfo])),
       ),
     );
   };
@@ -3688,6 +3741,7 @@ describe('when a shopping list product is a picklist with a backordered child', 
       node: {
         productName: 'PICKLE KIT',
         productId: parentProductId,
+        variantId: 7001,
         variantSku: parentVariantSku,
         quantity: 7,
         basePrice: '22.00',
@@ -3746,6 +3800,8 @@ describe('when a shopping list product is a picklist with a backordered child', 
 
     const parentVariantInfo = buildVariantInfoWith({
       variantSku: parentVariantSku,
+      productId: String(parentProductId),
+      variantId: '7001',
       inventoryTracking: 'product',
       availableToSell: 20,
       unlimitedBackorder: false,
@@ -3755,17 +3811,20 @@ describe('when a shopping list product is a picklist with a backordered child', 
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(
           buildSearchProductsResponseWith({
             data: { productsSearch: [parentProduct, picklistChildProduct] },
           }),
         ),
       ),
-      graphql.query('GetVariantInfoBySkus', () =>
+      quickAddBySkuHandler(() =>
         HttpResponse.json(
           buildVariantInfoResponseWith({ data: { variantSku: [parentVariantInfo] } }),
         ),
+      ),
+      graphql.query('CatalogInventory', () =>
+        HttpResponse.json(buildCatalogInventoryResponse([parentVariantInfo])),
       ),
     );
   };
@@ -3919,6 +3978,7 @@ describe('when backorder messaging is enabled in add to list search modal', () =
 
     const variant = buildSearchB2BProductVariantWith({
       sku: variantSku,
+      variant_id: 9101,
       purchasing_disabled: false,
       bc_calculated_price: {
         as_entered: 199.95,
@@ -3950,6 +4010,8 @@ describe('when backorder messaging is enabled in add to list search modal', () =
 
     const searchVariantInfo = buildVariantInfoWith({
       variantSku,
+      productId: '9001',
+      variantId: '9101',
       inventoryTracking: 'variant',
       availableToSell,
       unlimitedBackorder: false,
@@ -3973,7 +4035,7 @@ describe('when backorder messaging is enabled in add to list search modal', () =
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         if (/productIds: \[\d/.test(query)) {
           return HttpResponse.json(
             buildSearchProductsResponseWith({ data: { productsSearch: [] } }),
@@ -3984,7 +4046,12 @@ describe('when backorder messaging is enabled in add to list search modal', () =
           buildSearchProductsResponseWith({ data: { productsSearch: [searchProduct] } }),
         );
       }),
-      graphql.query('GetVariantInfoBySkus', ({ query }) => getVariantInfoBySkus({ query })),
+      quickAddBySkuHandler(({ query }) => getVariantInfoBySkus({ query })),
+      graphql.query('CatalogInventory', () =>
+        inventoryFetchFails
+          ? HttpResponse.error()
+          : HttpResponse.json(buildCatalogInventoryResponse([searchVariantInfo])),
+      ),
     );
   };
 
@@ -4126,10 +4193,10 @@ describe('when backorder messaging is enabled in add to list search modal', () =
     const sharedSku = 'SL-SHARED-SKU';
     const otherSku = 'SL-OTHER-SKU';
     const secondProductName = 'Cast Iron Pan';
-    let resolveSecondInventoryFetch!: (value: HttpResponse<VariantInfoResponse>) => void;
+    let resolveSecondInventoryFetch!: (value: HttpResponse<Record<string, unknown>>) => void;
     let sharedSkuFetchCount = 0;
 
-    const pendingSecondInventoryFetch = new Promise<HttpResponse<VariantInfoResponse>>(
+    const pendingSecondInventoryFetch = new Promise<HttpResponse<Record<string, unknown>>>(
       (resolve) => {
         resolveSecondInventoryFetch = resolve;
       },
@@ -4147,9 +4214,10 @@ describe('when backorder messaging is enabled in add to list search modal', () =
       },
     });
 
-    const buildSearchVariant = (sku: string) =>
+    const buildSearchVariant = (sku: string, variantId: number) =>
       buildSearchB2BProductVariantWith({
         sku,
+        variant_id: variantId,
         purchasing_disabled: false,
         bc_calculated_price: {
           as_entered: 199.95,
@@ -4165,7 +4233,7 @@ describe('when backorder messaging is enabled in add to list search modal', () =
       sku: sharedSku,
       optionsV3: [],
       isPriceHidden: false,
-      variants: [buildSearchVariant(sharedSku)],
+      variants: [buildSearchVariant(sharedSku, 9101)],
     });
 
     const secondSearchProduct = buildSearchB2BProductWith({
@@ -4174,7 +4242,7 @@ describe('when backorder messaging is enabled in add to list search modal', () =
       sku: sharedSku,
       optionsV3: [],
       isPriceHidden: false,
-      variants: [buildSearchVariant(sharedSku)],
+      variants: [buildSearchVariant(sharedSku, 9102)],
     });
 
     const otherSearchProduct = buildSearchB2BProductWith({
@@ -4183,11 +4251,13 @@ describe('when backorder messaging is enabled in add to list search modal', () =
       sku: otherSku,
       optionsV3: [],
       isPriceHidden: false,
-      variants: [buildSearchVariant(otherSku)],
+      variants: [buildSearchVariant(otherSku, 9103)],
     });
 
     const lowInventoryVariantInfo = buildVariantInfoWith({
       variantSku: sharedSku,
+      productId: '9001',
+      variantId: '9101',
       inventoryTracking: 'variant',
       availableToSell: 4,
       unlimitedBackorder: false,
@@ -4197,6 +4267,8 @@ describe('when backorder messaging is enabled in add to list search modal', () =
 
     const highInventoryVariantInfo = buildVariantInfoWith({
       variantSku: sharedSku,
+      productId: '9002',
+      variantId: '9102',
       inventoryTracking: 'variant',
       availableToSell: 10,
       unlimitedBackorder: false,
@@ -4206,28 +4278,26 @@ describe('when backorder messaging is enabled in add to list search modal', () =
 
     const otherInventoryVariantInfo = buildVariantInfoWith({
       variantSku: otherSku,
+      productId: '9003',
+      variantId: '9103',
       inventoryTracking: 'variant',
       availableToSell: 10,
       unlimitedBackorder: false,
       totalOnHand: 9,
     });
 
-    const getVariantInfoBySkus = vi.fn(
-      ({
-        query,
-      }: {
-        query: string;
-      }): HttpResponse<VariantInfoResponse> | Promise<HttpResponse<VariantInfoResponse>> => {
-        if (!query.includes(`"${sharedSku}"`)) {
-          return HttpResponse.json(buildVariantInfoResponseWith({ data: { variantSku: [] } }));
+    const getCatalogInventory = vi.fn(
+      (
+        productIds: number[],
+      ): HttpResponse<Record<string, unknown>> | Promise<HttpResponse<Record<string, unknown>>> => {
+        if (!productIds.includes(9001) && !productIds.includes(9002)) {
+          return HttpResponse.json(buildCatalogInventoryResponse([]));
         }
 
         sharedSkuFetchCount += 1;
 
         if (sharedSkuFetchCount === 1) {
-          return HttpResponse.json(
-            buildVariantInfoResponseWith({ data: { variantSku: [lowInventoryVariantInfo] } }),
-          );
+          return HttpResponse.json(buildCatalogInventoryResponse([lowInventoryVariantInfo]));
         }
 
         return pendingSecondInventoryFetch;
@@ -4249,7 +4319,7 @@ describe('when backorder messaging is enabled in add to list search modal', () =
           }),
         ),
       ),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         if (/productIds: \[\d/.test(query)) {
           return HttpResponse.json(
             buildSearchProductsResponseWith({ data: { productsSearch: [] } }),
@@ -4268,7 +4338,9 @@ describe('when backorder messaging is enabled in add to list search modal', () =
           buildSearchProductsResponseWith({ data: { productsSearch: [firstSearchProduct] } }),
         );
       }),
-      graphql.query('GetVariantInfoBySkus', ({ query }) => getVariantInfoBySkus({ query })),
+      graphql.query('CatalogInventory', ({ variables }) =>
+        getCatalogInventory(variables.productIds as number[]),
+      ),
     );
 
     renderWithProviders(<ShoppingListDetailsContent setOpenPage={() => {}} />, {
@@ -4314,9 +4386,7 @@ describe('when backorder messaging is enabled in add to list search modal', () =
 
     resolveSecondInventoryFetch(
       HttpResponse.json(
-        buildVariantInfoResponseWith({
-          data: { variantSku: [highInventoryVariantInfo, otherInventoryVariantInfo] },
-        }),
+        buildCatalogInventoryResponse([highInventoryVariantInfo, otherInventoryVariantInfo]),
       ),
     );
 
@@ -4433,7 +4503,7 @@ describe('when backorder messaging is enabled in add to list search modal', () =
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         if (/productIds: \[\d/.test(query)) {
           return HttpResponse.json(
             buildSearchProductsResponseWith({ data: { productsSearch: [] } }),
@@ -4606,7 +4676,7 @@ describe('when backorder messaging is enabled in choose options dialog', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         if (/productIds: \[\d/.test(query)) {
           return HttpResponse.json(
             buildSearchProductsResponseWith({ data: { productsSearch: [] } }),
@@ -4807,7 +4877,7 @@ describe('when backorder messaging is enabled in choose options dialog', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         if (/productIds: \[\d/.test(query)) {
           return HttpResponse.json({ data: { productsSearch: [picklistChildProduct] } });
         }
@@ -4938,7 +5008,7 @@ describe('when backorder messaging is enabled in choose options dialog', () => {
 
     server.use(
       graphql.query('B2BShoppingListDetails', () => HttpResponse.json(shoppingListResponse)),
-      graphql.query('SearchProducts', ({ query }) => {
+      searchProductsHandler(({ query }) => {
         if (/productIds: \[\d/.test(query)) {
           return HttpResponse.json({
             data: { productsSearch: [miningPickChildProduct, icePickChildProduct] },
@@ -5022,7 +5092,7 @@ describe('when product translation is enabled and the store has several locales'
       graphql.query('B2BShoppingListDetails', ({ query }) =>
         HttpResponse.json(getShoppingList(query)),
       ),
-      graphql.query('SearchProducts', () =>
+      searchProductsHandler(() =>
         HttpResponse.json(buildSearchProductsResponseWith({ data: { productsSearch: [] } })),
       ),
     );

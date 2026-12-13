@@ -17,10 +17,7 @@ import { activeCurrencyInfoSelector, useAppSelector } from '@/store';
 import { currencyFormat } from '@/utils/b3CurrencyFormat';
 import { setModifierQtyPrice } from '@/utils/b3Product/b3Product';
 import { getProductOptionsFields, ProductsProps } from '@/utils/b3Product/shared/config';
-import {
-  buildVariantSkuDependencyKey,
-  getCatalogBackorderFieldsForVariantSku,
-} from '@/utils/catalogBackorderDisplay';
+import { getCatalogBackorderFieldsForVariantSku } from '@/utils/catalogBackorderDisplay';
 import { getProductListColumnAlignments } from '@/utils/getProductListColumnAlignments';
 
 import { B3QuantityTextField } from './B3QuantityTextField';
@@ -183,15 +180,19 @@ export default function ReAddToCart({
     setInternalProducts(cloneDeep(products));
   }, [products]);
 
-  const variantSkuDependencyKey = useMemo(
-    () => buildVariantSkuDependencyKey(internalProducts.map((product) => product.node.variantSku)),
+  const inventoryLookups = useMemo(
+    () =>
+      internalProducts.map((product) => ({
+        productId: product.node.productId,
+        variantId: product.node.variantId,
+      })),
     [internalProducts],
   );
 
   const inventoryBySku = useCatalogInventoryBySku({
     isActive: isOpen,
     enabled: shouldShowBackorderUI,
-    skuDependencyKey: variantSkuDependencyKey,
+    items: inventoryLookups,
   });
 
   const handleUpdateProductQty = async (

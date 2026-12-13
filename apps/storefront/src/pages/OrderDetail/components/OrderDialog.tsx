@@ -13,7 +13,6 @@ import { useB3Lang } from '@/lib/lang';
 import {
   addProductToBcShoppingList,
   addProductToShoppingList,
-  getVariantInfoBySkus,
   searchProducts,
 } from '@/shared/service/b2b';
 import {
@@ -21,6 +20,7 @@ import {
   type ProductSearch,
   QUOTE_VALIDATION_ERROR_CODES,
 } from '@/shared/service/b2b/graphql/product';
+import { getCatalogInventoryByVariants } from '@/shared/service/bc/graphql/catalogInventory';
 import { activeCurrencyInfoSelector, isB2BUserSelector, useAppSelector } from '@/store';
 import b2bLogger from '@/utils/b3Logger';
 import { snackbar } from '@/utils/b3Tip';
@@ -558,9 +558,12 @@ export default function OrderDialog({
     const loadInventory = async () => {
       const visibleProducts = products.filter((item: OrderProductItem) => item?.isVisible);
 
-      const visibleSkus = visibleProducts.map((product) => product.sku);
+      const lookups = visibleProducts.map((product) => ({
+        productId: product.product_id,
+        variantId: product.variant_id,
+      }));
 
-      if (visibleSkus.length === 0) {
+      if (lookups.length === 0) {
         setIsRequestLoading(false);
         return;
       }
@@ -568,7 +571,13 @@ export default function OrderDialog({
       setIsRequestLoading(true);
 
       try {
-        const { variantSku: nextVariantInfoList = [] } = await getVariantInfoBySkus(visibleSkus);
+        const nextVariantInfoList = await getCatalogInventoryByVariants(lookups, {
+          picklistProductIds: shouldShowBackorderUI
+            ? visibleProducts
+                .filter((product) => (product.product_options ?? []).length > 0)
+                .map((product) => product.product_id)
+            : [],
+        });
 
         const nextPicklistProductsById: Record<number, ProductSearch> = {};
         if (shouldShowBackorderUI) {
