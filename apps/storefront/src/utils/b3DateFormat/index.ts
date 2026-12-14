@@ -72,11 +72,14 @@ export const displayExtendedFormat = formatCreator('extendedDisplay', 'formatDat
 
 /**
  * Formats a Unix timestamp (seconds) as a locale-aware date (e.g. "August 16, 2018").
- * Uses dayjs `LL` format. Locale is set in setDayjsLocale.tsx.
+ * Uses dayjs `LL` format. Without `locale`, the global dayjs locale set in setDayjsLocale.tsx is used.
  *
  * @param date - Unix timestamp in seconds
+ * @param locale - Optional dayjs locale key (e.g. "fr"). The locale must already be loaded,
+ * which `usePickerLocale` guarantees for the `adapterLocale` it returns.
  */
-export const dateWithLocaleSupport = (date: number) => dayjs.unix(date).format('LL');
+export const dateWithLocaleSupport = (date: number, locale?: string) =>
+  (locale ? dayjs.unix(date).locale(locale) : dayjs.unix(date)).format('LL');
 
 export const getUTCTimestamp = (
   timestamp: string | number,

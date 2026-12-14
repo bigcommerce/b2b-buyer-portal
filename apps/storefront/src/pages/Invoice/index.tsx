@@ -11,6 +11,7 @@ import { permissionLevels } from '@/constants';
 import { useMobile } from '@/hooks/useMobile';
 import { useSort } from '@/hooks/useSort';
 import { useB3Lang } from '@/lib/lang';
+import { usePickerLocale } from '@/lib/lang/usePickerLocale';
 import { GlobalContext } from '@/shared/global';
 import { exportInvoicesAsCSV, getInvoiceList, getInvoiceStats } from '@/shared/service/b2b';
 import { rolePermissionSelector, useAppSelector } from '@/store';
@@ -101,6 +102,7 @@ function useData() {
 function Invoice() {
   const currentDate = new Date().getTime();
   const b3Lang = useB3Lang();
+  const { adapterLocale } = usePickerLocale();
 
   const {
     isAgenting,
@@ -609,7 +611,7 @@ function Invoice() {
       title: b3Lang('invoice.headers.invoiceDate'),
       isSortable: true,
       render: (item: InvoiceList) =>
-        item.createdAt ? dateWithLocaleSupport(Number(item.createdAt)) : '–',
+        item.createdAt ? dateWithLocaleSupport(Number(item.createdAt), adapterLocale) : '–',
       width: '15%',
     },
     {
@@ -626,7 +628,7 @@ function Invoice() {
               fontSize: '14px',
             }}
           >
-            {item.dueDate ? dateWithLocaleSupport(Number(item.dueDate)) : '–'}
+            {item.dueDate ? dateWithLocaleSupport(Number(item.dueDate), adapterLocale) : '–'}
           </Typography>
         );
       },

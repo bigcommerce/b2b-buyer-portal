@@ -23,8 +23,12 @@ export const usePickerLocale = () => {
     staleTime: Infinity,
   });
 
-  if (!isEnabled || !data) {
+  if (!isEnabled) {
     return { isLocalized: false, adapterLocale: fallbackLocale, localeText: undefined };
+  }
+
+  if (!data) {
+    return { isLocalized: false, adapterLocale: 'en', localeText: undefined };
   }
 
   return { isLocalized: true, adapterLocale: pickerLocale, localeText: data.localeText };

@@ -218,6 +218,7 @@
   "invoice.footer.totalPayment": "Total payment: {total}",
   "invoice.footer.payInvoices": "Pay invoices",
   "invoice.paymentHistory.title": "Payments history",
+  "invoice.paymentHistory.dateReceived": "Date received",
   "invoice.actions.moreActions": "More actions",
   "invoice.actions.viewInvoice": "View invoice",
   "invoice.actions.viewOrder": "View order",
