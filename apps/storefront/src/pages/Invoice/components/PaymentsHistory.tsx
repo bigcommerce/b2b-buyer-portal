@@ -6,6 +6,7 @@ import B3Spin from '@/components/spin/B3Spin';
 import { B3NoData } from '@/components/table/B3NoData';
 import { useMobile } from '@/hooks/useMobile';
 import { useB3Lang } from '@/lib/lang';
+import { usePickerLocale } from '@/lib/lang/usePickerLocale';
 import { getInvoicePaymentHistory } from '@/shared/service/b2b';
 import { handleGetCorrespondingCurrency } from '@/utils/b3CurrencyFormat';
 import { dateWithLocaleSupport } from '@/utils/b3DateFormat';
@@ -47,6 +48,9 @@ function Title({ title }: { title: string }) {
 }
 
 function HistoryList({ list }: { list: PaymentsHistoryList[] }) {
+  const b3Lang = useB3Lang();
+  const { adapterLocale } = usePickerLocale();
+
   return (
     <>
       {list.map((item: PaymentsHistoryList) => {
@@ -72,9 +76,9 @@ function HistoryList({ list }: { list: PaymentsHistoryList[] }) {
                   display: 'flex',
                 }}
               >
-                <Title title="Date received" />
+                <Title title={b3Lang('invoice.paymentHistory.dateReceived')} />
                 <Typography variant="body1">
-                  {createdAt ? dateWithLocaleSupport(Number(createdAt)) : '-'}
+                  {createdAt ? dateWithLocaleSupport(Number(createdAt), adapterLocale) : '-'}
                 </Typography>
               </Box>
               <Box

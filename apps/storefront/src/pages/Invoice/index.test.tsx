@@ -2026,3 +2026,117 @@ describe('when the url contains a receiptId (coming back from checkout)', () => 
     });
   });
 });
+
+describe('when the translate dates experiment is on and the buyer browses in French', () => {
+  const originalLocation = window.location;
+  const storeUrl = faker.internet.url({ appendSlash: false });
+
+  const frenchStorefrontState = {
+    ...preloadedState,
+    global: buildGlobalStateWith({
+      featureFlags: { 'LOCAL-3509.Translate_b2b_dates': true },
+      locales: [
+        { code: 'en', isDefault: true, fullPath: `${storeUrl}/` },
+        { code: 'fr', isDefault: false, fullPath: `${storeUrl}/fr` },
+      ],
+    }),
+  };
+
+  beforeEach(() => {
+    Object.defineProperty(window, 'location', {
+      value: { href: `${storeUrl}/fr/invoice` },
+      writable: true,
+    });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(window, 'location', { value: originalLocation, writable: true });
+  });
+
+  it('shows the invoice date and due date with French month names', async () => {
+    server.use(
+      graphql.query('GetInvoices', () =>
+        HttpResponse.json(
+          buildInvoicesResponseWith({
+            data: {
+              invoices: {
+                edges: [
+                  buildInvoiceWith({
+                    node: {
+                      invoiceNumber: '3322',
+                      createdAt: getUnixTime(new Date('13 March 2025')),
+                      dueDate: getUnixTime(new Date('13 October 2025')),
+                    },
+                  }),
+                ],
+              },
+            },
+          }),
+        ),
+      ),
+      graphql.query('GetInvoiceStats', () =>
+        HttpResponse.json(buildInvoiceStatsResponseWith('WHATEVER_VALUES')),
+      ),
+    );
+
+    renderWithProviders(<Invoice />, { preloadedState: frenchStorefrontState });
+
+    const row = await screen.findByRole('row', { name: /3322/ });
+
+    expect(await within(row).findByText('13 mars 2025')).toBeInTheDocument();
+    expect(within(row).getByText('13 octobre 2025')).toBeInTheDocument();
+  });
+
+  it('shows the payment received date with a French month name', async () => {
+    server.use(
+      graphql.query('GetInvoices', () =>
+        HttpResponse.json(
+          buildInvoicesResponseWith({
+            data: {
+              invoices: {
+                edges: [
+                  buildInvoiceWith({
+                    node: {
+                      id: '3344',
+                      invoiceNumber: '3322',
+                      status: InvoiceStatusCode.PartiallyPaid,
+                    },
+                  }),
+                ],
+              },
+            },
+          }),
+        ),
+      ),
+      graphql.query('GetInvoiceStats', () =>
+        HttpResponse.json(buildInvoiceStatsResponseWith('WHATEVER_VALUES')),
+      ),
+      graphql.query('GetInvoicePaymentHistory', () =>
+        HttpResponse.json(
+          buildInvoicePaymentHistoryResponseWith({
+            data: {
+              allReceiptLines: {
+                totalCount: 1,
+                edges: [
+                  buildInvoicePaymentNodeWith({
+                    node: { createdAt: getUnixTime(new Date('23 July 2025')) },
+                  }),
+                ],
+              },
+            },
+          }),
+        ),
+      ),
+    );
+
+    renderWithProviders(<Invoice />, { preloadedState: frenchStorefrontState });
+
+    const row = await screen.findByRole('row', { name: /3322/ });
+    await userEvent.click(within(row).getByRole('button', { name: /more actions/i }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /payment history/i }));
+
+    const dialog = await screen.findByRole('dialog');
+
+    expect(await within(dialog).findByText('23 juillet 2025')).toBeInTheDocument();
+  });
+});
