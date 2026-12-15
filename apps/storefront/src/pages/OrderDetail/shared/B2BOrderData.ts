@@ -174,8 +174,18 @@ const getPaymentData = (data: B2BOrderData) => {
   };
 };
 
+// A picklist child is a $0 bundled line under its kit, which already carries it as an option;
+// offering it again would re-add it as a standalone line and merge it with separate purchases.
+const omitBundledChildren = (products: OrderProductItem[]) => {
+  const lineIds = new Set(products.map((product) => product.id));
+
+  return products.filter(
+    (product) => !(product.is_bundled_product && lineIds.has(product.parent_order_product_id)),
+  );
+};
+
 const handleProductQuantity = (data: B2BOrderData) => {
-  const { products } = data;
+  const products = omitBundledChildren(data.products);
 
   const newProducts: OrderProductItem[] = [];
 

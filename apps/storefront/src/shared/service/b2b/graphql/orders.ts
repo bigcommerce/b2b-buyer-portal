@@ -172,6 +172,8 @@ export type OrderProduct = {
   order_address_id: number;
   quantity_shipped: number;
   type: 'physical' | 'digital';
+  is_bundled_product?: boolean;
+  parent_order_product_id?: number | null;
 };
 
 export interface Shipment {
