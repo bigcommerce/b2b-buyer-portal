@@ -34,6 +34,12 @@ interface InvoiceData {
   createdAt: number;
 }
 
+interface HistoryListProps {
+  list: PaymentsHistoryList[];
+  dateLocale: string;
+  dateReceivedLabel: string;
+}
+
 function Title({ title }: { title: string }) {
   return (
     <Typography
@@ -47,10 +53,7 @@ function Title({ title }: { title: string }) {
   );
 }
 
-function HistoryList({ list }: { list: PaymentsHistoryList[] }) {
-  const b3Lang = useB3Lang();
-  const { adapterLocale } = usePickerLocale();
-
+function HistoryList({ list, dateLocale, dateReceivedLabel }: HistoryListProps) {
   return (
     <>
       {list.map((item: PaymentsHistoryList) => {
@@ -76,9 +79,9 @@ function HistoryList({ list }: { list: PaymentsHistoryList[] }) {
                   display: 'flex',
                 }}
               >
-                <Title title={b3Lang('invoice.paymentHistory.dateReceived')} />
+                <Title title={dateReceivedLabel} />
                 <Typography variant="body1">
-                  {createdAt ? dateWithLocaleSupport(Number(createdAt), adapterLocale) : '-'}
+                  {createdAt ? dateWithLocaleSupport(Number(createdAt), dateLocale) : '-'}
                 </Typography>
               </Box>
               <Box
@@ -125,6 +128,7 @@ function HistoryList({ list }: { list: PaymentsHistoryList[] }) {
 
 function PaymentsHistory({ open, setOpen, currentInvoiceId }: PaymentsHistoryProps) {
   const b3Lang = useB3Lang();
+  const { adapterLocale } = usePickerLocale();
   const [isMobile] = useMobile();
   const [loading, setLoading] = useState<boolean>(false);
 
@@ -169,7 +173,15 @@ function PaymentsHistory({ open, setOpen, currentInvoiceId }: PaymentsHistoryPro
               flex: 1,
             }}
           >
-            {list.length ? <HistoryList list={list} /> : <B3NoData />}
+            {list.length ? (
+              <HistoryList
+                list={list}
+                dateLocale={adapterLocale}
+                dateReceivedLabel={b3Lang('invoice.paymentHistory.dateReceived')}
+              />
+            ) : (
+              <B3NoData />
+            )}
           </Box>
         </B3Spin>
       </Box>
