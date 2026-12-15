@@ -184,6 +184,14 @@ const omitBundledChildren = (products: OrderProductItem[]) => {
   );
 };
 
+// Lines of one product with different option choices (e.g. a kit's picklist) must stay separate rows.
+const optionsKey = (product: OrderProductItem) =>
+  JSON.stringify(
+    (product.product_options || [])
+      .map((option) => [option.product_option_id, option.value])
+      .sort(),
+  );
+
 const handleProductQuantity = (data: B2BOrderData) => {
   const products = omitBundledChildren(data.products);
 
@@ -191,7 +199,9 @@ const handleProductQuantity = (data: B2BOrderData) => {
 
   products.forEach((product) => {
     const productIndex = newProducts.findIndex(
-      (item) => Number(item.variant_id) === Number(product.variant_id),
+      (item) =>
+        Number(item.variant_id) === Number(product.variant_id) &&
+        optionsKey(item) === optionsKey(product),
     );
 
     if (productIndex === -1) {

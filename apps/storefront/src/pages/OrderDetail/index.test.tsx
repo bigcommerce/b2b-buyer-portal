@@ -2005,6 +2005,32 @@ describe('when a personal customer visits an order', () => {
         expect(within(axeRow).getByRole('spinbutton')).toHaveValue(3);
       });
 
+      it('keeps two lines of the same kit with different picklist choices as separate rows', async () => {
+        const pickChoice = buildProductOptionWith({ product_option_id: 501, value: '601' });
+        const axeChoice = buildProductOptionWith({ product_option_id: 501, value: '602' });
+
+        mockOrderWithProducts([
+          buildProductWith({
+            ...buildKitWith({ id: 1, productId: 10, quantity: 1 }),
+            name: 'Pickle Kit',
+            product_options: [pickChoice],
+          }),
+          buildProductWith({
+            ...buildKitWith({ id: 3, productId: 10, quantity: 2 }),
+            name: 'Pickle Kit',
+            product_options: [axeChoice],
+          }),
+        ]);
+
+        const dialog = await openReorderDialog();
+
+        const kitRows = within(dialog).getAllByRole('group', { name: 'Pickle Kit' });
+
+        expect(kitRows).toHaveLength(2);
+        expect(within(kitRows[0]).getByRole('spinbutton')).toHaveValue(1);
+        expect(within(kitRows[1]).getByRole('spinbutton')).toHaveValue(2);
+      });
+
       it('keeps a bundled line visible when its parent kit is not part of the order', async () => {
         mockOrderWithProducts([
           buildToolWith({
