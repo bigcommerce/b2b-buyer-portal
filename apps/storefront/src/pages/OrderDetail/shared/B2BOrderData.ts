@@ -174,14 +174,34 @@ const getPaymentData = (data: B2BOrderData) => {
   };
 };
 
+// A picklist child is a $0 bundled line under its kit, which already carries it as an option;
+// offering it again would re-add it as a standalone line and merge it with separate purchases.
+const omitBundledChildren = (products: OrderProductItem[]) => {
+  const lineIds = new Set(products.map((product) => product.id));
+
+  return products.filter(
+    (product) => !(product.is_bundled_product && lineIds.has(product.parent_order_product_id)),
+  );
+};
+
+// Lines of one product with different option choices (e.g. a kit's picklist) must stay separate rows.
+const optionsKey = (product: OrderProductItem) =>
+  JSON.stringify(
+    (product.product_options || [])
+      .map((option) => [option.product_option_id, option.value])
+      .sort(),
+  );
+
 const handleProductQuantity = (data: B2BOrderData) => {
-  const { products } = data;
+  const products = omitBundledChildren(data.products);
 
   const newProducts: OrderProductItem[] = [];
 
   products.forEach((product) => {
     const productIndex = newProducts.findIndex(
-      (item) => Number(item.variant_id) === Number(product.variant_id),
+      (item) =>
+        Number(item.variant_id) === Number(product.variant_id) &&
+        optionsKey(item) === optionsKey(product),
     );
 
     if (productIndex === -1) {
