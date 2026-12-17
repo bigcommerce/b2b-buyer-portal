@@ -326,6 +326,15 @@ describe('initializeApp', () => {
     expect(configOrder).toBeLessThan(tokenOrder);
   });
 
+  it('mints the storefront token even when loading the store config fails', async () => {
+    vi.mocked(getStoreConfigs).mockRejectedValueOnce(new Error('config failed'));
+
+    const result = await initializeApp(baseParams());
+
+    expect(ensureBcGraphqlToken).toHaveBeenCalled();
+    expect(result).toEqual({ completed: false });
+  });
+
   it('propagates the reason from a company-status login error to resolveInitNavigation', async () => {
     when(vi.mocked(getCurrentCustomerInfo))
       .calledWith()
