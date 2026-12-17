@@ -317,6 +317,15 @@ describe('initializeApp', () => {
     expect(ensureBcGraphqlToken).toHaveBeenCalled();
   });
 
+  it('loads the store config before minting the storefront token', async () => {
+    await initializeApp(baseParams());
+
+    const [configOrder] = vi.mocked(getStoreConfigs).mock.invocationCallOrder;
+    const [tokenOrder] = vi.mocked(ensureBcGraphqlToken).mock.invocationCallOrder;
+
+    expect(configOrder).toBeLessThan(tokenOrder);
+  });
+
   it('propagates the reason from a company-status login error to resolveInitNavigation', async () => {
     when(vi.mocked(getCurrentCustomerInfo))
       .calledWith()

@@ -71,13 +71,14 @@ export const initializeApp = async ({
       }
     }
 
-    await ensureBcGraphqlToken();
-
     setChannelStoreType();
 
     // load the store config before fetching other data
     // as some fetches depend on the store config or feature flags being present
     await getStoreConfigs(styleDispatch, dispatch);
+
+    // after the store config: minting the token reads feature flags (B2B-6357)
+    await ensureBcGraphqlToken();
 
     const userInfo = {
       role: Number(role),

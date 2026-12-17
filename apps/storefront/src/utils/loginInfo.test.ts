@@ -340,6 +340,46 @@ describe('ensureBcGraphqlToken', () => {
     expect(store.dispatch).toHaveBeenCalledWith(setBcGraphQLToken('fresh-token'));
   });
 
+  describe('storefront token name', () => {
+    const NAME_FLAG = 'B2B-6357.name_storefront_api_tokens';
+
+    const requestTokenWithFlag = async (enabled: boolean) => {
+      vi.spyOn(store, 'getState').mockReturnValue({
+        company: { tokens: { B2BToken: '', bcGraphqlToken: '' } },
+        global: { locales: [], featureFlags: { [NAME_FLAG]: enabled } },
+      } as unknown as ReturnType<typeof store.getState>);
+
+      let tokenData: Record<string, unknown> = {};
+      server.use(
+        b2bGraphql.mutation('storeFrontToken', ({ variables }) => {
+          tokenData = variables.storeFrontTokenData;
+          return HttpResponse.json({ data: { storeFrontToken: { token: 'named-token' } } });
+        }),
+      );
+
+      await ensureBcGraphqlToken();
+
+      return tokenData;
+    };
+
+    it('names the token within the BigCommerce limit and without emoji when the flag is on', async () => {
+      const tokenData = await requestTokenWithFlag(true);
+
+      const requestedName = String(tokenData.name);
+
+      expect(tokenData.name).toEqual(expect.any(String));
+      expect(requestedName.length).toBeGreaterThan(0);
+      expect(requestedName.length).toBeLessThanOrEqual(120);
+      expect(requestedName).not.toMatch(/[\u{10000}-\u{10FFFF}]/u);
+    });
+
+    it('does not send a name when the flag is off', async () => {
+      const tokenData = await requestTokenWithFlag(false);
+
+      expect(tokenData).not.toHaveProperty('name');
+    });
+  });
+
   it('resets the in-flight state after a failed fetch, allowing a retry', async () => {
     vi.spyOn(store, 'getState').mockReturnValue({
       company: { tokens: { B2BToken: '', bcGraphqlToken: '' } },
