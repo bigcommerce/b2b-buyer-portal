@@ -79,6 +79,10 @@ export const featureFlags = [
     key: 'B2B-5863.defer_non_critical_login_fetches',
     name: 'deferNonCriticalLoginFetches',
   },
+  {
+    key: 'B2B-6357.name_storefront_api_tokens',
+    name: 'nameStorefrontApiTokens',
+  },
 ] as const;
 
 export type FeatureFlagKey = (typeof featureFlags)[number]['key'];

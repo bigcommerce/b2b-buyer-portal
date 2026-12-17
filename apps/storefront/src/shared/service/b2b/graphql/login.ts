@@ -8,6 +8,7 @@ interface ApiTokenConfig {
   channel_id: number;
   expires_at: number;
   allowed_cors_origins: string[] | Location[];
+  name?: string;
 }
 
 const storeFrontToken = `mutation storeFrontToken($storeFrontTokenData: CustomerStoreFrontTokenInputType!) {
