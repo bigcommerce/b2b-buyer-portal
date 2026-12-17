@@ -61,7 +61,7 @@ interface CustomerSubscribers {
 }
 
 const getAccountFormFields = (type: number) => `query B2BAccountFormFields {
-  accountFormFields(storeHash: "${storeHash}", formType: ${type}){
+  accountFormFields(storeHash: "${storeHash}", formType: ${type}, channelId: ${channelId}){
     id
     formType
     fieldFrom
