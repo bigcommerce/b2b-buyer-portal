@@ -229,15 +229,18 @@ export default function OrderDialog({
     })();
   };
 
-  const validateProductNumber = (variantInfoList: CustomFieldItems, skus: string[]) => {
+  const validateProductNumber = (
+    variantInfoList: CustomFieldItems,
+    checkedProducts: EditableProductItem[],
+  ) => {
     let isValid = true;
 
-    skus.forEach((sku) => {
+    checkedProducts.forEach((product) => {
       const variantInfo: CustomFieldItems | null = (variantInfoList || []).find(
-        (variant: CustomFieldItems) => variant.variantSku.toUpperCase() === sku.toUpperCase(),
+        (variant: CustomFieldItems) =>
+          variant.variantSku.toUpperCase() === product.sku.toUpperCase(),
       );
-      const product = editableProducts.find((product) => product.sku === sku);
-      if (!variantInfo || !product) {
+      if (!variantInfo) {
         return;
       }
 
@@ -272,7 +275,7 @@ export default function OrderDialog({
 
   const handleReorderOnFrontend = async () => {
     const items: CustomFieldItems[] = [];
-    const skus: string[] = [];
+    const checkedProducts: EditableProductItem[] = [];
     editableProducts.forEach((product) => {
       if (checkedArr.includes(product.id)) {
         items.push({
@@ -286,15 +289,15 @@ export default function OrderDialog({
           allOptions: product.product_options,
         });
 
-        skus.push(product.sku);
+        checkedProducts.push(product);
       }
     });
 
-    if (skus.length <= 0) {
+    if (checkedProducts.length <= 0) {
       return;
     }
 
-    if (!validateProductNumber(variantInfoList, skus)) {
+    if (!validateProductNumber(variantInfoList, checkedProducts)) {
       snackbar.error(b3Lang('purchasedProducts.error.fillCorrectQuantity'));
       return;
     }

@@ -2008,16 +2008,19 @@ describe('when a personal customer visits an order', () => {
       it('keeps two lines of the same kit with different picklist choices as separate rows', async () => {
         const pickChoice = buildProductOptionWith({ product_option_id: 501, value: '601' });
         const axeChoice = buildProductOptionWith({ product_option_id: 501, value: '602' });
+        const kitSku = faker.string.alphanumeric(10);
 
         mockOrderWithProducts([
           buildProductWith({
             ...buildKitWith({ id: 1, productId: 10, quantity: 1 }),
             name: 'Pickle Kit',
+            sku: kitSku,
             product_options: [pickChoice],
           }),
           buildProductWith({
             ...buildKitWith({ id: 3, productId: 10, quantity: 2 }),
             name: 'Pickle Kit',
+            sku: kitSku,
             product_options: [axeChoice],
           }),
         ]);
@@ -2029,6 +2032,67 @@ describe('when a personal customer visits an order', () => {
         expect(kitRows).toHaveLength(2);
         expect(within(kitRows[0]).getByRole('spinbutton')).toHaveValue(1);
         expect(within(kitRows[1]).getByRole('spinbutton')).toHaveValue(2);
+      });
+
+      it('flags the row that exceeds the maximum quantity when two rows of the same kit share a sku', async () => {
+        const kitSku = faker.string.alphanumeric(10);
+        const maxQuantity = 3;
+        const createCartSimple = vi.fn();
+        const pickChoice = buildProductOptionWith({ product_option_id: 501, value: '601' });
+        const axeChoice = buildProductOptionWith({ product_option_id: 501, value: '602' });
+        const withinMaxQuantity = {
+          ...buildProductWith({
+            ...buildKitWith({ id: 1, productId: 10, quantity: 1 }),
+            name: 'Pickle Kit',
+            sku: kitSku,
+            product_options: [pickChoice],
+          }),
+          isVisible: true,
+        };
+        const aboveMaxQuantity = {
+          ...buildProductWith({
+            ...buildKitWith({ id: 3, productId: 10, quantity: maxQuantity + 2 }),
+            name: 'Pickle Kit',
+            sku: kitSku,
+            product_options: [axeChoice],
+          }),
+          isVisible: true,
+        };
+
+        mockOrderWithProducts([withinMaxQuantity, aboveMaxQuantity]);
+        server.use(
+          graphql.query('GetVariantInfoBySkus', () =>
+            HttpResponse.json(
+              buildVariantInfoResponseWith({
+                data: {
+                  variantSku: [
+                    buildVariantInfoWith({
+                      variantSku: kitSku,
+                      isStock: '0',
+                      minQuantity: 0,
+                      maxQuantity,
+                    }),
+                  ],
+                },
+              }),
+            ),
+          ),
+          graphql.mutation('createCartSimple', ({ variables }) =>
+            HttpResponse.json(createCartSimple(variables)),
+          ),
+        );
+
+        const dialog = await openReorderDialog();
+
+        const [firstRow, secondRow] = within(dialog).getAllByRole('group', { name: 'Pickle Kit' });
+
+        await userEvent.click(within(firstRow).getByRole('checkbox'));
+        await userEvent.click(within(secondRow).getByRole('checkbox'));
+        await userEvent.click(screen.getByRole('button', { name: 'Add to cart' }));
+
+        expect(await within(secondRow).findByText(`Max Quantity ${maxQuantity}`)).toBeVisible();
+        expect(within(firstRow).queryByText(`Max Quantity ${maxQuantity}`)).not.toBeInTheDocument();
+        expect(createCartSimple).not.toHaveBeenCalled();
       });
 
       it('keeps a bundled line visible when its parent kit is not part of the order', async () => {

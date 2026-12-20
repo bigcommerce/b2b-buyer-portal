@@ -60,6 +60,8 @@ export interface OrderLineItem {
   subTotalSalePrice: Money;
   image: { url: string } | null;
   baseCatalogProduct: { path: string } | null;
+  parentLineItemEntityId: number | null;
+  addedByAttributeId: number | null;
 }
 
 export interface OrderShipmentTracking {
@@ -384,7 +386,9 @@ const orderLineItemFields = `entityId
       }
       baseCatalogProduct {
         path
-      }`;
+      }
+      parentLineItemEntityId
+      addedByAttributeId`;
 
 const orderShipmentFields = `entityId
       shippedAt {

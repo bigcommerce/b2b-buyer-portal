@@ -853,6 +853,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                           subTotalSalePrice: buildSfGqlMoneyWith({ value: 75 }),
                           image: { url: 'https://example.com/widget.jpg' },
                           baseCatalogProduct: { path: '/widget/' },
+                          parentLineItemEntityId: null,
+                          addedByAttributeId: null,
                         },
                       },
                     ],
@@ -974,6 +976,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                           subTotalSalePrice: buildSfGqlMoneyWith({ value: 50 }),
                           image: null,
                           baseCatalogProduct: null,
+                          parentLineItemEntityId: null,
+                          addedByAttributeId: null,
                         },
                       },
                     ],
@@ -1055,6 +1059,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                           subTotalSalePrice: buildSfGqlMoneyWith({ value: 25 }),
                           image: null,
                           baseCatalogProduct: null,
+                          parentLineItemEntityId: null,
+                          addedByAttributeId: null,
                         },
                       },
                     ],
@@ -1097,6 +1103,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                           subTotalSalePrice: buildSfGqlMoneyWith({ value: 50 }),
                           image: null,
                           baseCatalogProduct: null,
+                          parentLineItemEntityId: null,
+                          addedByAttributeId: null,
                         },
                       },
                     ],
@@ -1160,6 +1168,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                           subTotalSalePrice: buildSfGqlMoneyWith({ value: 125 }),
                           image: null,
                           baseCatalogProduct: null,
+                          parentLineItemEntityId: null,
+                          addedByAttributeId: null,
                         },
                       },
                     ],
@@ -1239,6 +1249,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                           subTotalSalePrice: buildSfGqlMoneyWith({ value: 75 }),
                           image: null,
                           baseCatalogProduct: null,
+                          parentLineItemEntityId: null,
+                          addedByAttributeId: null,
                         },
                       },
                       {
@@ -1255,6 +1267,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                           subTotalSalePrice: buildSfGqlMoneyWith({ value: 100 }),
                           image: null,
                           baseCatalogProduct: null,
+                          parentLineItemEntityId: null,
+                          addedByAttributeId: null,
                         },
                       },
                     ],
@@ -1353,6 +1367,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                           subTotalSalePrice: buildSfGqlMoneyWith({ value: 100 }),
                           image: null,
                           baseCatalogProduct: null,
+                          parentLineItemEntityId: null,
+                          addedByAttributeId: null,
                         },
                       },
                     ],
@@ -1462,6 +1478,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                           subTotalSalePrice: buildSfGqlMoneyWith({ value: 100 }),
                           image: null,
                           baseCatalogProduct: null,
+                          parentLineItemEntityId: null,
+                          addedByAttributeId: null,
                         },
                       },
                     ],
@@ -1866,6 +1884,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                         subTotalSalePrice: buildSfGqlMoneyWith({ value: 200 }),
                         image: null,
                         baseCatalogProduct: null,
+                        parentLineItemEntityId: null,
+                        addedByAttributeId: null,
                       },
                     },
                   ],
@@ -1979,6 +1999,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                         subTotalSalePrice: buildSfGqlMoneyWith({ value: p.quantity * 10 }),
                         image: null,
                         baseCatalogProduct: null,
+                        parentLineItemEntityId: null,
+                        addedByAttributeId: null,
                       },
                     })),
                   },
@@ -2403,6 +2425,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                         subTotalSalePrice: buildSfGqlMoneyWith({ value: p.quantity * 10 }),
                         image: null,
                         baseCatalogProduct: null,
+                        parentLineItemEntityId: null,
+                        addedByAttributeId: null,
                       },
                     })),
                   },
@@ -3066,6 +3090,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                         subTotalSalePrice: buildSfGqlMoneyWith({ value: p.quantity * 10 }),
                         image: null,
                         baseCatalogProduct: null,
+                        parentLineItemEntityId: null,
+                        addedByAttributeId: null,
                       },
                     })),
                   },
@@ -3690,6 +3716,249 @@ describe('Order detail path with unified SF GQL flag ON', () => {
       await waitFor(() => {
         expect(screen.getByText('Please select at least one item')).toBeVisible();
       });
+    });
+  });
+
+  describe('B2B-5368: picklist kits', () => {
+    interface PicklistLineItem {
+      entityId: number;
+      productEntityId: number;
+      variantEntityId: number;
+      name: string;
+      quantity: number;
+      productOptions: Array<{
+        name: string;
+        value: string;
+        productAttributeEntityId: number;
+        productAttributeValueEntityId: number;
+      }>;
+      parentLineItemEntityId: number | null;
+      addedByAttributeId: number | null;
+    }
+
+    const buildPicklistLineItemWith = builder<PicklistLineItem>(() => ({
+      entityId: faker.number.int(),
+      productEntityId: faker.number.int(),
+      variantEntityId: faker.number.int(),
+      name: faker.commerce.productName(),
+      quantity: faker.number.int({ min: 1, max: 5 }),
+      productOptions: [],
+      parentLineItemEntityId: null,
+      addedByAttributeId: null,
+    }));
+
+    const buildPicklistOptionWith = builder(() => ({
+      name: faker.word.noun(),
+      value: faker.word.noun(),
+      productAttributeEntityId: faker.number.int(),
+      productAttributeValueEntityId: faker.number.int(),
+    }));
+
+    const buildOrderWithConsignments = (consignments: PicklistLineItem[][]) =>
+      buildUnifiedOrderWith({
+        entityId: faker.number.int({ min: 1000, max: 99999 }),
+        consignments: {
+          shipping: {
+            edges: consignments.map((lineItems) => ({
+              cursor: faker.string.uuid(),
+              node: {
+                entityId: faker.number.int(),
+                shippingAddress: {
+                  firstName: faker.person.firstName(),
+                  lastName: faker.person.lastName(),
+                  company: '',
+                  address1: faker.location.streetAddress(),
+                  address2: null,
+                  city: faker.location.city(),
+                  stateOrProvince: faker.location.state(),
+                  postalCode: faker.location.zipCode(),
+                  country: faker.location.country(),
+                  countryCode: faker.location.countryCode(),
+                  phone: null,
+                  email: null,
+                },
+                shippingCost: buildSfGqlMoneyWith({ value: 0 }),
+                lineItems: {
+                  edges: lineItems.map((lineItem) => ({
+                    node: {
+                      ...lineItem,
+                      sku: `SKU-${lineItem.productEntityId}`,
+                      brand: null,
+                      subTotalListPrice: buildSfGqlMoneyWith({ value: lineItem.quantity * 10 }),
+                      subTotalSalePrice: buildSfGqlMoneyWith({ value: lineItem.quantity * 10 }),
+                      image: null,
+                      baseCatalogProduct: null,
+                    },
+                  })),
+                },
+                shipments: { edges: [] },
+              },
+            })),
+          },
+          downloads: null,
+        },
+      });
+
+    const mockOrder = (order: Order) => {
+      server.use(
+        graphql.query('GetOrderDetail', () =>
+          HttpResponse.json(buildOrderDetailResponseWith({ data: { site: { order } } })),
+        ),
+        graphql.query('GetCustomerOrderStatuses', () =>
+          HttpResponse.json(buildCustomerOrderStatusesWith('WHATEVER_VALUES')),
+        ),
+        graphql.query('AddressConfig', () =>
+          HttpResponse.json(buildAddressConfigResponseWith('WHATEVER_VALUES')),
+        ),
+        graphql.query('getCart', () => HttpResponse.json({ data: { site: { cart: null } } })),
+      );
+    };
+
+    const openReorderDialog = async () => {
+      renderWithProviders(<OrderDetails />, {
+        preloadedState,
+        initialEntries: [{ state: { isCompanyOrder: false } }],
+      });
+
+      await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Re-Order' }));
+
+      return screen.findByRole('dialog', { name: 'Re-Order' });
+    };
+
+    const openShoppingListDialog = async () => {
+      renderWithProviders(<OrderDetails />, {
+        preloadedState,
+        initialEntries: [{ state: { isCompanyOrder: false } }],
+        initialGlobalContext: { shoppingListEnabled: true },
+      });
+
+      await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
+
+      await userEvent.click(screen.getByRole('button', { name: 'ADD TO SHOPPING LIST' }));
+
+      return screen.findByRole('dialog', { name: 'Add to shopping list' });
+    };
+
+    const buildKitWithMiningPickAndSeparatePurchase = () => {
+      const slot = buildPicklistOptionWith({ name: 'Slot One', value: 'Mining Pick' });
+      const kit = buildPicklistLineItemWith({
+        name: 'Picklist Kit',
+        quantity: 1,
+        productOptions: [slot],
+      });
+      const miningPickChild = buildPicklistLineItemWith({
+        name: 'Mining Pick',
+        quantity: 1,
+        parentLineItemEntityId: kit.entityId,
+        addedByAttributeId: slot.productAttributeEntityId,
+      });
+      const separateMiningPick = buildPicklistLineItemWith({
+        name: 'Mining Pick',
+        productEntityId: miningPickChild.productEntityId,
+        variantEntityId: miningPickChild.variantEntityId,
+        quantity: 2,
+      });
+
+      return [kit, miningPickChild, separateMiningPick];
+    };
+
+    it('lists the kit and only the separately purchased units when re-ordering', async () => {
+      mockOrder(buildOrderWithConsignments([buildKitWithMiningPickAndSeparatePurchase()]));
+
+      const dialog = await openReorderDialog();
+
+      const miningPickRows = within(dialog).getAllByRole('group', { name: 'Mining Pick' });
+
+      expect(within(dialog).getByRole('group', { name: 'Picklist Kit' })).toBeInTheDocument();
+      expect(miningPickRows).toHaveLength(1);
+      expect(within(miningPickRows[0]).getByRole('spinbutton')).toHaveValue(2);
+    });
+
+    it('lists the kit and only the separately purchased units when adding to a shopping list', async () => {
+      mockOrder(buildOrderWithConsignments([buildKitWithMiningPickAndSeparatePurchase()]));
+
+      const dialog = await openShoppingListDialog();
+
+      const miningPickRows = within(dialog).getAllByRole('group', { name: 'Mining Pick' });
+
+      expect(within(dialog).getByRole('group', { name: 'Picklist Kit' })).toBeInTheDocument();
+      expect(miningPickRows).toHaveLength(1);
+      expect(within(miningPickRows[0]).getByRole('spinbutton')).toHaveValue(2);
+    });
+
+    it('keeps two lines of the same kit with different picklist choices as separate rows', async () => {
+      const slotOne = { name: 'Slot One', productAttributeEntityId: faker.number.int() };
+      const slotTwo = { name: 'Slot Two', productAttributeEntityId: faker.number.int() };
+      const pick = { value: 'Mining Pick', productAttributeValueEntityId: faker.number.int() };
+      const axe = { value: 'Mining Axe', productAttributeValueEntityId: faker.number.int() };
+      const kitProduct = {
+        name: 'Picklist Kit',
+        productEntityId: faker.number.int(),
+        variantEntityId: faker.number.int(),
+      };
+      const pickThenAxe = buildPicklistLineItemWith({
+        ...kitProduct,
+        quantity: 1,
+        productOptions: [
+          buildPicklistOptionWith({ ...slotOne, ...pick }),
+          buildPicklistOptionWith({ ...slotTwo, ...axe }),
+        ],
+      });
+      const axeThenPick = buildPicklistLineItemWith({
+        ...kitProduct,
+        quantity: 2,
+        productOptions: [
+          buildPicklistOptionWith({ ...slotOne, ...axe }),
+          buildPicklistOptionWith({ ...slotTwo, ...pick }),
+        ],
+      });
+
+      mockOrder(buildOrderWithConsignments([[pickThenAxe, axeThenPick]]));
+
+      const dialog = await openReorderDialog();
+
+      const kitRows = within(dialog).getAllByRole('group', { name: 'Picklist Kit' });
+
+      expect(kitRows).toHaveLength(2);
+      expect(within(kitRows[0]).getByRole('spinbutton')).toHaveValue(1);
+      expect(within(kitRows[1]).getByRole('spinbutton')).toHaveValue(2);
+    });
+
+    it('combines a product shipped in two consignments into one row', async () => {
+      const product = {
+        name: 'Scream Canister',
+        productEntityId: faker.number.int(),
+        variantEntityId: faker.number.int(),
+      };
+
+      mockOrder(
+        buildOrderWithConsignments([
+          [buildPicklistLineItemWith({ ...product, quantity: 1 })],
+          [buildPicklistLineItemWith({ ...product, quantity: 2 })],
+        ]),
+      );
+
+      const dialog = await openReorderDialog();
+
+      const rows = within(dialog).getAllByRole('group', { name: 'Scream Canister' });
+
+      expect(rows).toHaveLength(1);
+      expect(within(rows[0]).getByRole('spinbutton')).toHaveValue(3);
+    });
+
+    it('keeps listing the picklist child as its own line on the order page', async () => {
+      mockOrder(buildOrderWithConsignments([buildKitWithMiningPickAndSeparatePurchase()]));
+
+      renderWithProviders(<OrderDetails />, {
+        preloadedState,
+        initialEntries: [{ state: { isCompanyOrder: false } }],
+      });
+
+      await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
+
+      expect(await screen.findAllByText('Mining Pick')).toHaveLength(2);
     });
   });
 

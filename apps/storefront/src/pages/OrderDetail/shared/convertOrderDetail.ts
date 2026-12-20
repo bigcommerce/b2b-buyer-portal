@@ -22,6 +22,8 @@ import type {
 
 import type { OrderDetailsState } from '../context/OrderDetailsContext';
 
+import { getLineKey, omitBundledChildren } from './bundledLines';
+
 // ===========================================================================
 // Shared helpers
 // ===========================================================================
@@ -161,6 +163,8 @@ function buildOrderProduct(
     sku: string;
     brand: string | null;
     imageUrl: string;
+    parentLineItemEntityId: number | null;
+    addedByAttributeId: number | null;
   },
 ): OrderProductItem {
   // No unit price Money field exists on this type; derive it from list price.
@@ -217,9 +221,10 @@ function buildOrderProduct(
     })),
     order_address_id: consignmentEntityId,
     order_id: 0,
-    parent_order_product_id: 0,
+    parent_order_product_id: physicalFields?.parentLineItemEntityId ?? 0,
     option_set_id: 0,
-    is_bundled_product: false,
+    is_bundled_product:
+      physicalFields?.parentLineItemEntityId != null || physicalFields?.addedByAttributeId != null,
     is_refunded: false,
     name_customer: item.name,
     name_merchant: item.name,
@@ -249,6 +254,8 @@ function convertLineItemToProduct(
     sku: item.sku ?? '',
     brand: item.brand ?? '',
     imageUrl: item.image?.url ?? '',
+    parentLineItemEntityId: item.parentLineItemEntityId,
+    addedByAttributeId: item.addedByAttributeId,
   });
 }
 
@@ -274,23 +281,31 @@ function gatherAllProducts(order: Order): OrderProductItem[] {
 }
 
 function deduplicateProducts(products: OrderProductItem[]): OrderProductItem[] {
-  return products.reduce<OrderProductItem[]>((seen, product) => {
+  const seen: OrderProductItem[] = [];
+  const indexByLineKey = new Map<string, number>();
+
+  products.forEach((product) => {
     // Skip dedup for variant_id 0 — these are distinct products that lack
     // variant IDs (variantEntityId null from SF GQL). Legacy path never has
     // variant_id 0 so this doesn't affect legacy parity.
-    const idx = product.variant_id
-      ? seen.findIndex((item) => Number(item.variant_id) === Number(product.variant_id))
-      : -1;
-    if (idx === -1) {
-      seen.push(product);
+    const lineKey = product.variant_id ? getLineKey(product) : null;
+    const idx = lineKey === null ? undefined : indexByLineKey.get(lineKey);
+
+    if (idx === undefined) {
+      const position = seen.push(product) - 1;
+
+      if (lineKey !== null) {
+        indexByLineKey.set(lineKey, position);
+      }
     } else {
       seen[idx] = {
         ...seen[idx],
         quantity: Number(seen[idx].quantity) + Number(product.quantity),
       };
     }
-    return seen;
-  }, []);
+  });
+
+  return seen;
 }
 
 // ===========================================================================
@@ -471,7 +486,7 @@ export function convertOrderDetail(
   | 'customerId'
 > {
   const allProducts = gatherAllProducts(order);
-  const products = deduplicateProducts(allProducts);
+  const products = deduplicateProducts(omitBundledChildren(allProducts));
   const digitalProducts = products.filter((p) => p.type === 'digital');
 
   const companyInfo: CompanyInfoTypes = {
