@@ -171,7 +171,7 @@ describe('when the display translated order statuses experiment is on', () => {
 
       await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
 
-      await userEvent.click(screen.getByRole('button', { name: /edit/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /edit/ }));
 
       const dialog = await screen.findByRole('dialog', { name: 'Filters' });
 
