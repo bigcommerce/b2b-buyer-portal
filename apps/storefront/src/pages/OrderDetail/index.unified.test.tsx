@@ -3733,7 +3733,7 @@ describe('Order detail path with unified SF GQL flag ON', () => {
         productAttributeValueEntityId: number;
       }>;
       parentLineItemEntityId: number | null;
-      addedByAttributeId: number | null;
+      addedByAttributeId: string | null;
     }
 
     const buildPicklistLineItemWith = builder<PicklistLineItem>(() => ({
@@ -3852,7 +3852,7 @@ describe('Order detail path with unified SF GQL flag ON', () => {
         name: 'Mining Pick',
         quantity: 1,
         parentLineItemEntityId: kit.entityId,
-        addedByAttributeId: slot.productAttributeEntityId,
+        addedByAttributeId: faker.string.alphanumeric(16),
       });
       const separateMiningPick = buildPicklistLineItemWith({
         name: 'Mining Pick',

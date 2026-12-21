@@ -164,7 +164,7 @@ function buildOrderProduct(
     brand: string | null;
     imageUrl: string;
     parentLineItemEntityId: number | null;
-    addedByAttributeId: number | null;
+    addedByAttributeId: string | null;
   },
 ): OrderProductItem {
   // No unit price Money field exists on this type; derive it from list price.

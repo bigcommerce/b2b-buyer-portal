@@ -61,7 +61,7 @@ export interface OrderLineItem {
   image: { url: string } | null;
   baseCatalogProduct: { path: string } | null;
   parentLineItemEntityId: number | null;
-  addedByAttributeId: number | null;
+  addedByAttributeId: string | null;
 }
 
 export interface OrderShipmentTracking {
