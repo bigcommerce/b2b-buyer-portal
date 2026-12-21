@@ -362,15 +362,10 @@ describe('ensureBcGraphqlToken', () => {
       return tokenData;
     };
 
-    it('names the token within the BigCommerce limit and without emoji when the flag is on', async () => {
+    it('sends the buyer portal name key when the flag is on', async () => {
       const tokenData = await requestTokenWithFlag(true);
 
-      const requestedName = String(tokenData.name);
-
-      expect(tokenData.name).toEqual(expect.any(String));
-      expect(requestedName.length).toBeGreaterThan(0);
-      expect(requestedName.length).toBeLessThanOrEqual(120);
-      expect(requestedName).not.toMatch(/[\u{10000}-\u{10FFFF}]/u);
+      expect(tokenData.name).toBe('B2B_BUYER_PORTAL');
     });
 
     it('does not send a name when the flag is off', async () => {

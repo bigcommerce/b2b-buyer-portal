@@ -38,8 +38,8 @@ import { B3LStorage, B3SStorage } from './b3Storage';
 import { channelId, isBigCommercePlatform, storeHash } from './basicConfig';
 import { getAccountHierarchyIsEnabled } from './storefrontConfig';
 
-// Listed in Settings > Storefront API tokens; BigCommerce allows up to 120 characters, no emoji
-const STOREFRONT_TOKEN_NAME = 'B2B Edition buyer portal';
+// Enum key: the backend maps it to the label shown in the control panel
+const STOREFRONT_TOKEN_NAME = 'B2B_BUYER_PORTAL';
 
 const getLoginTokenInfo = () => {
   const currentTimestamp = Math.floor(Date.now() / 1000);
