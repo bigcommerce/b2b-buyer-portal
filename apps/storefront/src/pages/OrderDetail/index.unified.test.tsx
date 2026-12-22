@@ -211,6 +211,13 @@ const preloadedState = {
   storeInfo: buildStoreInfoStateWith({ timeFormat: { display: 'j F Y' } }),
 };
 
+interface UnifiedProductOption {
+  name: string;
+  value: string;
+  productAttributeEntityId?: number;
+  productAttributeValueEntityId?: number;
+}
+
 describe('Order detail path with unified SF GQL flag ON', () => {
   beforeEach(() => {
     vi.mocked(useParams).mockReturnValue({ id: '6696' });
@@ -1937,7 +1944,7 @@ describe('Order detail path with unified SF GQL flag ON', () => {
         variantEntityId: number | null;
         name: string;
         quantity: number;
-        productOptions: Array<{ name: string; value: string }>;
+        productOptions: UnifiedProductOption[];
       }>,
     ) {
       return buildUnifiedOrderWith({
@@ -2072,6 +2079,166 @@ describe('Order detail path with unified SF GQL flag ON', () => {
 
       expect(window.b2b.callbacks.dispatchEvent).toHaveBeenCalledWith('on-cart-created', {
         cartId: 'foo-bar',
+      });
+    });
+
+    it('re-orders a product with the option value id rather than its label', async () => {
+      const kit = {
+        entityId: 2001,
+        productEntityId: 3001,
+        variantEntityId: 4001,
+        name: 'Multi Kit',
+        quantity: 1,
+        productOptions: [
+          {
+            name: 'Slot One',
+            value: 'Mining Pick',
+            productAttributeEntityId: 501,
+            productAttributeValueEntityId: 601,
+          },
+          {
+            name: 'Slot Two',
+            value: 'Mining Axe',
+            productAttributeEntityId: 502,
+            productAttributeValueEntityId: 602,
+          },
+        ],
+      };
+
+      const order = buildUnifiedOrderWithProducts([kit]);
+      const createCartSimple = vi.fn().mockReturnValue({
+        data: { cart: { createCart: { cart: { entityId: 'foo-bar' } } } },
+      });
+
+      server.use(
+        graphql.query('GetOrderDetail', () =>
+          HttpResponse.json(buildOrderDetailResponseWith({ data: { site: { order } } })),
+        ),
+        graphql.query('GetCustomerOrderStatuses', () =>
+          HttpResponse.json(buildCustomerOrderStatusesWith('WHATEVER_VALUES')),
+        ),
+        graphql.query('AddressConfig', () =>
+          HttpResponse.json(buildAddressConfigResponseWith('WHATEVER_VALUES')),
+        ),
+        graphql.query('getCart', () => HttpResponse.json({ data: { site: { cart: null } } })),
+        graphql.mutation('createCartSimple', ({ variables }) =>
+          HttpResponse.json(createCartSimple(variables)),
+        ),
+      );
+
+      renderWithProviders(<OrderDetails />, {
+        preloadedState,
+        initialEntries: [{ state: { isCompanyOrder: false } }],
+      });
+
+      await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Re-Order' }));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Re-Order' });
+
+      await userEvent.click(
+        within(within(dialog).getByRole('group', { name: 'Multi Kit' })).getByRole('checkbox'),
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add to cart' }));
+
+      await waitFor(() => {
+        expect(screen.getByText('Products are added to cart')).toBeVisible();
+      });
+
+      expect(createCartSimple).toHaveBeenCalledWith({
+        createCartInput: {
+          lineItems: [
+            {
+              quantity: 1,
+              productEntityId: 3001,
+              variantEntityId: 4001,
+              selectedOptions: {
+                multipleChoices: [
+                  { optionEntityId: 501, optionValueEntityId: 601 },
+                  { optionEntityId: 502, optionValueEntityId: 602 },
+                ],
+                textFields: [],
+              },
+            },
+          ],
+        },
+      });
+    });
+
+    it('re-orders a product whose option has no value id with the option text', async () => {
+      const engraved = {
+        entityId: 2001,
+        productEntityId: 3001,
+        variantEntityId: 4001,
+        name: 'Engraved Mug',
+        quantity: 1,
+        productOptions: [
+          {
+            name: 'Engraving',
+            value: 'Hello',
+            productAttributeEntityId: 503,
+          },
+        ],
+      };
+
+      const order = buildUnifiedOrderWithProducts([engraved]);
+      const createCartSimple = vi.fn().mockReturnValue({
+        data: { cart: { createCart: { cart: { entityId: 'foo-bar' } } } },
+      });
+
+      server.use(
+        graphql.query('GetOrderDetail', () =>
+          HttpResponse.json(buildOrderDetailResponseWith({ data: { site: { order } } })),
+        ),
+        graphql.query('GetCustomerOrderStatuses', () =>
+          HttpResponse.json(buildCustomerOrderStatusesWith('WHATEVER_VALUES')),
+        ),
+        graphql.query('AddressConfig', () =>
+          HttpResponse.json(buildAddressConfigResponseWith('WHATEVER_VALUES')),
+        ),
+        graphql.query('getCart', () => HttpResponse.json({ data: { site: { cart: null } } })),
+        graphql.mutation('createCartSimple', ({ variables }) =>
+          HttpResponse.json(createCartSimple(variables)),
+        ),
+      );
+
+      renderWithProviders(<OrderDetails />, {
+        preloadedState,
+        initialEntries: [{ state: { isCompanyOrder: false } }],
+      });
+
+      await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Re-Order' }));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Re-Order' });
+
+      await userEvent.click(
+        within(within(dialog).getByRole('group', { name: 'Engraved Mug' })).getByRole('checkbox'),
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add to cart' }));
+
+      await waitFor(() => {
+        expect(screen.getByText('Products are added to cart')).toBeVisible();
+      });
+
+      expect(createCartSimple).toHaveBeenCalledWith({
+        createCartInput: {
+          lineItems: [
+            {
+              quantity: 1,
+              productEntityId: 3001,
+              variantEntityId: 4001,
+              selectedOptions: {
+                multipleChoices: [],
+                textFields: [{ optionEntityId: 503, text: 'Hello' }],
+              },
+            },
+          ],
+        },
       });
     });
 
@@ -2361,7 +2528,7 @@ describe('Order detail path with unified SF GQL flag ON', () => {
         variantEntityId: number | null;
         name: string;
         quantity: number;
-        productOptions: Array<{ name: string; value: string }>;
+        productOptions: UnifiedProductOption[];
       }>,
     ) {
       return buildUnifiedOrderWith({
@@ -2415,6 +2582,75 @@ describe('Order detail path with unified SF GQL flag ON', () => {
         },
       });
     }
+
+    it('validates a product with the option value id rather than its label', async () => {
+      const kit = {
+        entityId: 2001,
+        productEntityId: 123,
+        variantEntityId: 456,
+        name: 'Multi Kit',
+        quantity: 1,
+        productOptions: [
+          {
+            name: 'Slot One',
+            value: 'Mining Pick',
+            productAttributeEntityId: 501,
+            productAttributeValueEntityId: 601,
+          },
+        ],
+      };
+
+      const order = buildUnifiedOrderWithProducts([kit]);
+      const validateProduct = vi.fn().mockReturnValue({
+        data: { validateProduct: { responseType: 'SUCCESS', message: '' } },
+      });
+
+      server.use(
+        graphql.query('GetOrderDetail', () =>
+          HttpResponse.json(buildOrderDetailResponseWith({ data: { site: { order } } })),
+        ),
+        graphql.query('GetCustomerOrderStatuses', () =>
+          HttpResponse.json(buildCustomerOrderStatusesWith('WHATEVER_VALUES')),
+        ),
+        graphql.query('AddressConfig', () =>
+          HttpResponse.json(buildAddressConfigResponseWith('WHATEVER_VALUES')),
+        ),
+        graphql.query('getCart', () => HttpResponse.json({ data: { site: { cart: null } } })),
+        graphql.mutation('createCartSimple', () =>
+          HttpResponse.json({ data: { cart: { createCart: { cart: { entityId: 'foo-bar' } } } } }),
+        ),
+        graphql.query('ValidateProduct', ({ variables }) =>
+          HttpResponse.json(validateProduct(variables)),
+        ),
+      );
+
+      renderWithProviders(<OrderDetails />, {
+        preloadedState: backorderPreloadedState,
+        initialEntries: [{ state: { isCompanyOrder: false } }],
+      });
+
+      await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Re-Order' }));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Re-Order' });
+
+      await userEvent.click(
+        within(within(dialog).getByRole('group', { name: 'Multi Kit' })).getByRole('checkbox'),
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add to cart' }));
+
+      await waitFor(() => {
+        expect(validateProduct).toHaveBeenCalledWith({
+          productId: 123,
+          variantId: 456,
+          quantity: 1,
+          productOptions: [{ optionId: 501, optionValue: '601' }],
+          target: 'CART',
+        });
+      });
+    });
 
     it('can re-order a single product', async () => {
       const screamProduct = {
@@ -3024,7 +3260,7 @@ describe('Order detail path with unified SF GQL flag ON', () => {
         variantEntityId: number | null;
         name: string;
         quantity: number;
-        productOptions: Array<{ name: string; value: string }>;
+        productOptions: UnifiedProductOption[];
       }>,
     ) {
       return buildUnifiedOrderWith({
@@ -3078,6 +3314,93 @@ describe('Order detail path with unified SF GQL flag ON', () => {
         },
       });
     }
+
+    it('adds a product to a shopping list with the option value id rather than its label', async () => {
+      const kit = {
+        entityId: 2001,
+        productEntityId: 123,
+        variantEntityId: 456,
+        name: 'Multi Kit',
+        quantity: 1,
+        productOptions: [
+          {
+            name: 'Slot One',
+            value: 'Mining Pick',
+            productAttributeEntityId: 501,
+            productAttributeValueEntityId: 601,
+          },
+        ],
+      };
+
+      const order = buildUnifiedOrderWithProducts([kit]);
+      const addItemsToCustomerShoppingList = vi.fn().mockReturnValue({
+        data: { customerShoppingListsItemsCreate: { shoppingListsItems: [] } },
+      });
+
+      const shoppingList = buildCustomerShoppingListNodeWith({
+        node: { id: '992', name: 'Foo Bar Shopping List' },
+      });
+
+      server.use(
+        graphql.query('CustomerShoppingLists', () =>
+          HttpResponse.json(
+            buildCustomerShoppingListResponseWith({
+              data: { customerShoppingLists: { totalCount: 1, edges: [shoppingList] } },
+            }),
+          ),
+        ),
+        graphql.query('SearchProducts', () => HttpResponse.json({ data: { productsSearch: [] } })),
+        graphql.mutation('AddItemsToCustomerShoppingList', ({ variables }) =>
+          HttpResponse.json(addItemsToCustomerShoppingList({ variables })),
+        ),
+        graphql.query('GetOrderDetail', () =>
+          HttpResponse.json(buildOrderDetailResponseWith({ data: { site: { order } } })),
+        ),
+        graphql.query('GetCustomerOrderStatuses', () =>
+          HttpResponse.json(buildCustomerOrderStatusesWith('WHATEVER_VALUES')),
+        ),
+        graphql.query('AddressConfig', () =>
+          HttpResponse.json(buildAddressConfigResponseWith('WHATEVER_VALUES')),
+        ),
+      );
+
+      renderWithProviders(<OrderDetails />, {
+        preloadedState,
+        initialEntries: [{ state: { isCompanyOrder: false } }],
+        initialGlobalContext: { shoppingListEnabled: true },
+      });
+
+      await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
+
+      await userEvent.click(screen.getByRole('button', { name: 'ADD TO SHOPPING LIST' }));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Add to shopping list' });
+
+      await userEvent.click(
+        within(within(dialog).getByRole('group', { name: 'Multi Kit' })).getByRole('checkbox'),
+      );
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Add to shopping list' }));
+
+      await userEvent.click(await screen.findByText('Foo Bar Shopping List'));
+
+      await userEvent.click(screen.getByText('OK'));
+
+      await waitFor(() => {
+        expect(addItemsToCustomerShoppingList).toHaveBeenCalledWith({
+          variables: expect.objectContaining({
+            shoppingListId: 992,
+            items: [
+              expect.objectContaining({
+                productId: 123,
+                variantId: 456,
+                optionList: [{ optionId: 'attribute[501]', optionValue: '601' }],
+              }),
+            ],
+          }),
+        });
+      });
+    });
 
     it('can add a single product to an existing shopping list', async () => {
       const screamProduct = {

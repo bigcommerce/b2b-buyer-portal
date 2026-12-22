@@ -205,7 +205,7 @@ function buildOrderProduct(
       order_product_id: item.entityId,
       product_option_id: o.productAttributeEntityId ?? 0,
       name: o.name,
-      value: o.value,
+      value: o.productAttributeValueEntityId?.toString() ?? o.value,
       display_name: o.name,
       display_name_customer: o.name,
       display_name_merchant: o.name,
