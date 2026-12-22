@@ -373,6 +373,87 @@ describe('ensureBcGraphqlToken', () => {
 
       expect(tokenData).not.toHaveProperty('name');
     });
+
+    describe('when the backend does not accept the name', () => {
+      const unknownFieldMessage =
+        "Field 'name' is not defined by type 'CustomerStoreFrontTokenInputType'.";
+
+      let requests: Record<string, unknown>[];
+
+      const mockNameFlag = (enabled: boolean) =>
+        vi.spyOn(store, 'getState').mockReturnValue({
+          company: { tokens: { B2BToken: '', bcGraphqlToken: '' } },
+          global: { locales: [], featureFlags: { [NAME_FLAG]: enabled } },
+        } as unknown as ReturnType<typeof store.getState>);
+
+      beforeEach(() => {
+        requests = [];
+        vi.spyOn(snackbar, 'error').mockImplementation(() => undefined);
+        vi.spyOn(b2bLogger, 'error').mockImplementation(() => undefined);
+      });
+
+      it('retries once without the name and shows no error', async () => {
+        // given
+        mockNameFlag(true);
+        server.use(
+          b2bGraphql.mutation('storeFrontToken', ({ variables }) => {
+            requests.push(variables.storeFrontTokenData);
+
+            return 'name' in variables.storeFrontTokenData
+              ? HttpResponse.json({ errors: [{ message: unknownFieldMessage }] })
+              : HttpResponse.json({ data: { storeFrontToken: { token: 'unnamed-token' } } });
+          }),
+        );
+
+        // when
+        await ensureBcGraphqlToken();
+
+        // then
+        expect(requests).toHaveLength(2);
+        expect(requests[0].name).toBe('B2B_BUYER_PORTAL');
+        expect(requests[1]).not.toHaveProperty('name');
+        expect(store.dispatch).toHaveBeenCalledWith(setBcGraphQLToken('unnamed-token'));
+        expect(snackbar.error).not.toHaveBeenCalled();
+      });
+
+      it('shows the error of the retry when the token cannot be minted without the name either', async () => {
+        // given
+        mockNameFlag(true);
+        server.use(
+          b2bGraphql.mutation('storeFrontToken', ({ variables }) => {
+            requests.push(variables.storeFrontTokenData);
+
+            return HttpResponse.json({ errors: [{ message: 'Token service unavailable' }] });
+          }),
+        );
+
+        // when
+        await expect(ensureBcGraphqlToken()).rejects.toThrow('Token service unavailable');
+
+        // then
+        expect(requests).toHaveLength(2);
+        expect(snackbar.error).toHaveBeenCalledTimes(1);
+        expect(snackbar.error).toHaveBeenCalledWith('Token service unavailable');
+      });
+
+      it('does not retry when no name was sent', async () => {
+        // given
+        mockNameFlag(false);
+        server.use(
+          b2bGraphql.mutation('storeFrontToken', ({ variables }) => {
+            requests.push(variables.storeFrontTokenData);
+
+            return HttpResponse.json({ errors: [{ message: 'Token service unavailable' }] });
+          }),
+        );
+
+        // when
+        await expect(ensureBcGraphqlToken()).rejects.toThrow('Token service unavailable');
+
+        // then
+        expect(requests).toHaveLength(1);
+      });
+    });
   });
 
   it('resets the in-flight state after a failed fetch, allowing a retry', async () => {

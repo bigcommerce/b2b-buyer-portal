@@ -59,6 +59,23 @@ const getLoginTokenInfo = () => {
   return data;
 };
 
+const requestStorefrontToken = async () => {
+  const loginTokenInfo = getLoginTokenInfo();
+
+  if (!loginTokenInfo.name) {
+    return getBCGraphqlToken(loginTokenInfo);
+  }
+
+  try {
+    // quiet first try: a backend without the name field rejects it, and the label is cosmetic
+    return await getBCGraphqlToken(loginTokenInfo, true);
+  } catch (error) {
+    b2bLogger.error(error);
+
+    return getBCGraphqlToken({ ...loginTokenInfo, name: undefined });
+  }
+};
+
 // Logout clears bcGraphqlToken and customer state, which re-runs App init while
 // useLogout also refetches the token — both can call ensureBcGraphqlToken at once.
 let pendingStorefrontToken: Promise<void> | null = null;
@@ -70,8 +87,7 @@ export const ensureBcGraphqlToken = async (): Promise<void> => {
 
   if (!pendingStorefrontToken) {
     pendingStorefrontToken = (async () => {
-      const loginTokenInfo = getLoginTokenInfo();
-      const token = await getBCGraphqlToken(loginTokenInfo);
+      const token = await requestStorefrontToken();
       if (token) {
         store.dispatch(setBcGraphQLToken(token));
       }

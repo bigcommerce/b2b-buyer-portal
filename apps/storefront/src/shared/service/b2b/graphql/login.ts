@@ -17,14 +17,20 @@ const storeFrontToken = `mutation storeFrontToken($storeFrontTokenData: Customer
   }
 }
 `;
-export const getBCGraphqlToken = (data: Partial<ApiTokenConfig>): Promise<string> | undefined => {
+export const getBCGraphqlToken = (
+  data: Partial<ApiTokenConfig>,
+  suppressSnackbar = false,
+): Promise<string> | undefined => {
   if (!isBigCommercePlatform()) {
     return undefined;
   }
-  return B3Request.graphqlB2B({
-    query: storeFrontToken,
-    variables: { storeFrontTokenData: convertObjectOrArrayKeysToCamel(data) },
-  }).then((res) => res.storeFrontToken.token);
+  return B3Request.graphqlB2B(
+    {
+      query: storeFrontToken,
+      variables: { storeFrontTokenData: convertObjectOrArrayKeysToCamel(data) },
+    },
+    suppressSnackbar,
+  ).then((res) => res.storeFrontToken.token);
 };
 
 interface B2BAuthorizationPermission {

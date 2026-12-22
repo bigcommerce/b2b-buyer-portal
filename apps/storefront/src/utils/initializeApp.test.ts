@@ -317,13 +317,23 @@ describe('initializeApp', () => {
     expect(ensureBcGraphqlToken).toHaveBeenCalled();
   });
 
-  it('loads the store config before minting the storefront token', async () => {
-    await initializeApp(baseParams());
+  it('does not mint the storefront token until the store config has finished loading', async () => {
+    let finishConfig: () => void = () => undefined;
+    vi.mocked(getStoreConfigs).mockReturnValueOnce(
+      new Promise<undefined>((resolve) => {
+        finishConfig = () => resolve(undefined);
+      }),
+    );
 
-    const [configOrder] = vi.mocked(getStoreConfigs).mock.invocationCallOrder;
-    const [tokenOrder] = vi.mocked(ensureBcGraphqlToken).mock.invocationCallOrder;
+    const initialization = initializeApp(baseParams());
 
-    expect(configOrder).toBeLessThan(tokenOrder);
+    await vi.waitFor(() => expect(getStoreConfigs).toHaveBeenCalled());
+    expect(ensureBcGraphqlToken).not.toHaveBeenCalled();
+
+    finishConfig();
+    await initialization;
+
+    expect(ensureBcGraphqlToken).toHaveBeenCalledTimes(1);
   });
 
   it('mints the storefront token even when loading the store config fails', async () => {
