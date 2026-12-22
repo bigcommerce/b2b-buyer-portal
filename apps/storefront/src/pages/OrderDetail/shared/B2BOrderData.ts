@@ -10,6 +10,7 @@ import {
   OrderSummary,
 } from '../../../types';
 
+import { getLineKey, omitBundledChildren } from './bundledLines';
 import { normaliseLegacyStatusCode } from './orderStatus';
 
 interface CouponInfo {
@@ -175,17 +176,17 @@ const getPaymentData = (data: B2BOrderData) => {
 };
 
 const handleProductQuantity = (data: B2BOrderData) => {
-  const { products } = data;
+  const products = omitBundledChildren(data.products);
 
   const newProducts: OrderProductItem[] = [];
+  const indexByLineKey = new Map<string, number>();
 
   products.forEach((product) => {
-    const productIndex = newProducts.findIndex(
-      (item) => Number(item.variant_id) === Number(product.variant_id),
-    );
+    const lineKey = getLineKey(product);
+    const productIndex = indexByLineKey.get(lineKey);
 
-    if (productIndex === -1) {
-      newProducts.push(product);
+    if (productIndex === undefined) {
+      indexByLineKey.set(lineKey, newProducts.push(product) - 1);
     } else {
       const existedProduct = newProducts[productIndex];
 

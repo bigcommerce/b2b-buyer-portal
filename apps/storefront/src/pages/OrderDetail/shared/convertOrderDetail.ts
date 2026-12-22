@@ -22,6 +22,8 @@ import type {
 
 import type { OrderDetailsState } from '../context/OrderDetailsContext';
 
+import { getLineKey, omitBundledChildren } from './bundledLines';
+
 // ===========================================================================
 // Shared helpers
 // ===========================================================================
@@ -156,6 +158,7 @@ function buildOrderProduct(
   item: LineItemBase,
   productType: 'physical' | 'digital',
   consignmentEntityId: number,
+  bundling: { parentLineItemEntityId: number | null; addedByAttributeId: string | null },
   physicalFields?: {
     variantEntityId: number | null;
     sku: string;
@@ -217,9 +220,10 @@ function buildOrderProduct(
     })),
     order_address_id: consignmentEntityId,
     order_id: 0,
-    parent_order_product_id: 0,
+    parent_order_product_id: bundling.parentLineItemEntityId ?? 0,
     option_set_id: 0,
-    is_bundled_product: false,
+    is_bundled_product:
+      bundling.parentLineItemEntityId != null || bundling.addedByAttributeId != null,
     is_refunded: false,
     name_customer: item.name,
     name_merchant: item.name,
@@ -244,7 +248,7 @@ function convertLineItemToProduct(
   item: OrderLineItem,
   consignmentEntityId: number,
 ): OrderProductItem {
-  return buildOrderProduct(item, 'physical', consignmentEntityId, {
+  return buildOrderProduct(item, 'physical', consignmentEntityId, item, {
     variantEntityId: item.variantEntityId,
     sku: item.sku ?? '',
     brand: item.brand ?? '',
@@ -256,7 +260,7 @@ function convertDigitalLineItemToProduct(
   item: OrderDigitalLineItem,
   consignmentEntityId: number,
 ): OrderProductItem {
-  return buildOrderProduct(item, 'digital', consignmentEntityId);
+  return buildOrderProduct(item, 'digital', consignmentEntityId, item);
 }
 
 function gatherAllProducts(order: Order): OrderProductItem[] {
@@ -274,23 +278,31 @@ function gatherAllProducts(order: Order): OrderProductItem[] {
 }
 
 function deduplicateProducts(products: OrderProductItem[]): OrderProductItem[] {
-  return products.reduce<OrderProductItem[]>((seen, product) => {
+  const seen: OrderProductItem[] = [];
+  const indexByLineKey = new Map<string, number>();
+
+  products.forEach((product) => {
     // Skip dedup for variant_id 0 — these are distinct products that lack
     // variant IDs (variantEntityId null from SF GQL). Legacy path never has
     // variant_id 0 so this doesn't affect legacy parity.
-    const idx = product.variant_id
-      ? seen.findIndex((item) => Number(item.variant_id) === Number(product.variant_id))
-      : -1;
-    if (idx === -1) {
-      seen.push(product);
+    const lineKey = product.variant_id ? getLineKey(product) : null;
+    const idx = lineKey === null ? undefined : indexByLineKey.get(lineKey);
+
+    if (idx === undefined) {
+      const position = seen.push(product) - 1;
+
+      if (lineKey !== null) {
+        indexByLineKey.set(lineKey, position);
+      }
     } else {
       seen[idx] = {
         ...seen[idx],
         quantity: Number(seen[idx].quantity) + Number(product.quantity),
       };
     }
-    return seen;
-  }, []);
+  });
+
+  return seen;
 }
 
 // ===========================================================================
@@ -471,8 +483,9 @@ export function convertOrderDetail(
   | 'customerId'
 > {
   const allProducts = gatherAllProducts(order);
-  const products = deduplicateProducts(allProducts);
-  const digitalProducts = products.filter((p) => p.type === 'digital');
+  const products = deduplicateProducts(omitBundledChildren(allProducts));
+  const unfilteredProducts = deduplicateProducts(allProducts);
+  const digitalProducts = unfilteredProducts.filter((p) => p.type === 'digital');
 
   const companyInfo: CompanyInfoTypes = {
     companyId: order.company ? String(order.company.entityId) : '',
@@ -501,7 +514,7 @@ export function convertOrderDetail(
     history: mapHistoryEvents(order.history),
     orderComments: order.customerMessage ?? '',
     shippings: convertShippings(order),
-    billings: convertBillings(order, products),
+    billings: convertBillings(order, unfilteredProducts),
     products,
     digitalProducts,
     billingAddress: convertAddress(order.billingAddress),

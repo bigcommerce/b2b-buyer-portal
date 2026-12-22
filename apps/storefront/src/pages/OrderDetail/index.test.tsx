@@ -125,6 +125,58 @@ const buildProductWith = builder<OrderProduct>(() => ({
   type: faker.helpers.arrayElement(['physical', 'digital']),
 }));
 
+interface IdAndQuantity {
+  id: number;
+  productId: number;
+  quantity: number;
+}
+
+const buildKitWith = ({ id, productId, quantity }: IdAndQuantity) =>
+  buildProductWith({
+    id,
+    name: `Kit ${id}`,
+    product_id: productId,
+    variant_id: productId + 1000,
+    quantity,
+    price_ex_tax: '21.00',
+    price_inc_tax: '21.00',
+    base_price: '21.00',
+    product_options: [],
+    type: 'physical',
+    is_bundled_product: false,
+    parent_order_product_id: null,
+  });
+
+const buildToolWith = ({
+  id,
+  name,
+  variantId,
+  quantity,
+  price,
+  parentId,
+}: {
+  id: number;
+  name: string;
+  variantId: number;
+  quantity: number;
+  price: string;
+  parentId: number | null;
+}) =>
+  buildProductWith({
+    id,
+    name,
+    product_id: variantId + 100,
+    variant_id: variantId,
+    quantity,
+    price_ex_tax: price,
+    price_inc_tax: price,
+    base_price: price,
+    product_options: [],
+    type: 'physical',
+    is_bundled_product: parentId !== null,
+    parent_order_product_id: parentId,
+  });
+
 const buildShippingAddressWith = builder<CustomerOrderShippingAddress>(() => ({
   id: faker.number.int(),
   zip: faker.location.zipCode(),
@@ -1707,6 +1759,416 @@ describe('when a personal customer visits an order', () => {
 
       expect(window.b2b.callbacks.dispatchEvent).toHaveBeenCalledWith('on-cart-created', {
         cartId: 'foo-bar',
+      });
+    });
+
+    describe('when the order contains picklist kits', () => {
+      const mockOrderWithProducts = (products: OrderProduct[]) => {
+        server.use(
+          graphql.query('GetCustomerOrderStatuses', () =>
+            HttpResponse.json(buildCustomerOrderStatusesWith('WHATEVER_VALUES')),
+          ),
+          graphql.query('AddressConfig', () =>
+            HttpResponse.json(buildAddressConfigResponseWith('WHATEVER_VALUES')),
+          ),
+          graphql.query('GetCustomerOrder', () =>
+            HttpResponse.json(
+              buildCustomerOrderResponseWith({ data: { customerOrder: { products } } }),
+            ),
+          ),
+          graphql.query('getCart', () => HttpResponse.json({ data: { site: { cart: null } } })),
+        );
+      };
+
+      const openReorderDialog = async () => {
+        renderWithProviders(<OrderDetails />, { preloadedState });
+
+        await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
+
+        await userEvent.click(screen.getByRole('button', { name: 'Re-Order' }));
+
+        return screen.findByRole('dialog', { name: 'Re-Order' });
+      };
+
+      const openShoppingListDialog = async () => {
+        renderWithProviders(<OrderDetails />, {
+          preloadedState,
+          initialGlobalContext: { shoppingListEnabled: true },
+        });
+
+        await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
+
+        await userEvent.click(screen.getByRole('button', { name: 'ADD TO SHOPPING LIST' }));
+
+        return screen.findByRole('dialog', { name: 'Add to shopping list' });
+      };
+
+      it('lists two ordinary lines of the same product as one row with the combined quantity', async () => {
+        const firstLine = buildProductWith({
+          name: 'Scream Canister',
+          product_id: 70,
+          variant_id: 7,
+          quantity: 1,
+          product_options: [],
+          type: 'physical',
+        });
+        const secondLine = buildProductWith({
+          name: 'Scream Canister',
+          product_id: 70,
+          variant_id: 7,
+          quantity: 2,
+          product_options: [],
+          type: 'physical',
+        });
+
+        mockOrderWithProducts([firstLine, secondLine]);
+
+        const dialog = await openReorderDialog();
+
+        const rows = within(dialog).getAllByRole('group', { name: 'Scream Canister' });
+
+        expect(rows).toHaveLength(1);
+        expect(within(rows[0]).getByRole('spinbutton')).toHaveValue(3);
+      });
+
+      it.each([
+        { shape: 'more standalone than picklist units', childQuantity: 1, standaloneQuantity: 2 },
+        { shape: 'as many standalone as picklist units', childQuantity: 1, standaloneQuantity: 1 },
+        { shape: 'fewer standalone than picklist units', childQuantity: 2, standaloneQuantity: 1 },
+      ])(
+        'offers the kit and only the separately purchased units at their usual price with $shape',
+        async ({ childQuantity, standaloneQuantity }) => {
+          const kit = buildKitWith({ id: 33, productId: 33, quantity: childQuantity });
+          const freeMiningPick = buildToolWith({
+            id: 34,
+            name: 'Mining Pick',
+            variantId: 89,
+            quantity: childQuantity,
+            price: '0.00',
+            parentId: 33,
+          });
+          const paidMiningPick = buildToolWith({
+            id: 35,
+            name: 'Mining Pick',
+            variantId: 89,
+            quantity: standaloneQuantity,
+            price: '1.00',
+            parentId: null,
+          });
+
+          mockOrderWithProducts([kit, freeMiningPick, paidMiningPick]);
+
+          const dialog = await openReorderDialog();
+
+          const miningPickRows = within(dialog).getAllByRole('group', { name: 'Mining Pick' });
+
+          expect(within(dialog).getByRole('group', { name: 'Kit 33' })).toBeInTheDocument();
+          expect(miningPickRows).toHaveLength(1);
+          expect(within(miningPickRows[0]).getByRole('spinbutton')).toHaveValue(standaloneQuantity);
+          expect(within(miningPickRows[0]).getAllByText('$1.00').length).toBeGreaterThan(0);
+          expect(within(dialog).queryByText('$0.00')).not.toBeInTheDocument();
+        },
+      );
+
+      it('adds only the kit and the separately purchased units to the cart on select all', async () => {
+        const kit = buildKitWith({ id: 33, productId: 33, quantity: 1 });
+        const freeMiningPick = buildToolWith({
+          id: 34,
+          name: 'Mining Pick',
+          variantId: 89,
+          quantity: 1,
+          price: '0.00',
+          parentId: 33,
+        });
+        const paidMiningPick = buildToolWith({
+          id: 35,
+          name: 'Mining Pick',
+          variantId: 89,
+          quantity: 2,
+          price: '1.00',
+          parentId: null,
+        });
+        const createCartSimple = vi.fn();
+
+        mockOrderWithProducts([kit, freeMiningPick, paidMiningPick]);
+        server.use(
+          graphql.mutation('createCartSimple', ({ variables }) =>
+            HttpResponse.json(createCartSimple(variables)),
+          ),
+        );
+        when(createCartSimple)
+          .calledWith({
+            createCartInput: {
+              lineItems: [
+                {
+                  quantity: 1,
+                  productEntityId: kit.product_id,
+                  variantEntityId: kit.variant_id,
+                  selectedOptions: { multipleChoices: [], textFields: [] },
+                },
+                {
+                  quantity: 2,
+                  productEntityId: paidMiningPick.product_id,
+                  variantEntityId: paidMiningPick.variant_id,
+                  selectedOptions: { multipleChoices: [], textFields: [] },
+                },
+              ],
+            },
+          })
+          .thenReturn({ data: { cart: { createCart: { cart: { entityId: 'foo-bar' } } } } });
+
+        await openReorderDialog();
+
+        const checkboxes = await screen.findAllByRole('checkbox');
+
+        await userEvent.click(checkboxes[0]); // Select all checkbox
+
+        await userEvent.click(screen.getByRole('button', { name: 'Add to cart' }));
+
+        expect(await screen.findByText('Products are added to cart')).toBeVisible();
+      });
+
+      it('does not offer the bundled child when adding to a shopping list', async () => {
+        mockOrderWithProducts([
+          buildKitWith({ id: 33, productId: 33, quantity: 1 }),
+          buildToolWith({
+            id: 34,
+            name: 'Mining Pick',
+            variantId: 89,
+            quantity: 1,
+            price: '0.00',
+            parentId: 33,
+          }),
+          buildToolWith({
+            id: 35,
+            name: 'Mining Pick',
+            variantId: 89,
+            quantity: 2,
+            price: '1.00',
+            parentId: null,
+          }),
+        ]);
+
+        const dialog = await openShoppingListDialog();
+
+        const miningPickRows = within(dialog).getAllByRole('group', { name: 'Mining Pick' });
+
+        expect(within(dialog).getByRole('group', { name: 'Kit 33' })).toBeInTheDocument();
+        expect(miningPickRows).toHaveLength(1);
+        expect(within(miningPickRows[0]).getByRole('spinbutton')).toHaveValue(2);
+      });
+
+      it('hides the free children of several kits and keeps every separate purchase', async () => {
+        mockOrderWithProducts([
+          buildKitWith({ id: 1, productId: 10, quantity: 1 }),
+          buildToolWith({
+            id: 2,
+            name: 'Mining Pick',
+            variantId: 89,
+            quantity: 1,
+            price: '0.00',
+            parentId: 1,
+          }),
+          buildKitWith({ id: 3, productId: 11, quantity: 2 }),
+          buildToolWith({
+            id: 4,
+            name: 'Mining Axe',
+            variantId: 90,
+            quantity: 2,
+            price: '0.00',
+            parentId: 3,
+          }),
+          buildToolWith({
+            id: 5,
+            name: 'Mining Pick',
+            variantId: 89,
+            quantity: 2,
+            price: '1.00',
+            parentId: null,
+          }),
+          buildToolWith({
+            id: 6,
+            name: 'Mining Axe',
+            variantId: 90,
+            quantity: 3,
+            price: '2.00',
+            parentId: null,
+          }),
+        ]);
+
+        const dialog = await openReorderDialog();
+
+        const [pickRow] = within(dialog).getAllByRole('group', { name: 'Mining Pick' });
+        const [axeRow] = within(dialog).getAllByRole('group', { name: 'Mining Axe' });
+
+        expect(within(dialog).getAllByRole('group', { name: 'Mining Pick' })).toHaveLength(1);
+        expect(within(dialog).getAllByRole('group', { name: 'Mining Axe' })).toHaveLength(1);
+        expect(within(pickRow).getByRole('spinbutton')).toHaveValue(2);
+        expect(within(axeRow).getByRole('spinbutton')).toHaveValue(3);
+      });
+
+      it('keeps two lines of the same kit with different picklist choices as separate rows', async () => {
+        const pickChoice = buildProductOptionWith({ product_option_id: 501, value: '601' });
+        const axeChoice = buildProductOptionWith({ product_option_id: 501, value: '602' });
+        const kitSku = faker.string.alphanumeric(10);
+
+        mockOrderWithProducts([
+          buildProductWith({
+            ...buildKitWith({ id: 1, productId: 10, quantity: 1 }),
+            name: 'Pickle Kit',
+            sku: kitSku,
+            product_options: [pickChoice],
+          }),
+          buildProductWith({
+            ...buildKitWith({ id: 3, productId: 10, quantity: 2 }),
+            name: 'Pickle Kit',
+            sku: kitSku,
+            product_options: [axeChoice],
+          }),
+        ]);
+
+        const dialog = await openReorderDialog();
+
+        const kitRows = within(dialog).getAllByRole('group', { name: 'Pickle Kit' });
+
+        expect(kitRows).toHaveLength(2);
+        expect(within(kitRows[0]).getByRole('spinbutton')).toHaveValue(1);
+        expect(within(kitRows[1]).getByRole('spinbutton')).toHaveValue(2);
+      });
+
+      it('flags the row that exceeds the maximum quantity when two rows of the same kit share a sku', async () => {
+        const kitSku = faker.string.alphanumeric(10);
+        const maxQuantity = 3;
+        const createCartSimple = vi.fn();
+        const pickChoice = buildProductOptionWith({ product_option_id: 501, value: '601' });
+        const axeChoice = buildProductOptionWith({ product_option_id: 501, value: '602' });
+        const withinMaxQuantity = {
+          ...buildProductWith({
+            ...buildKitWith({ id: 1, productId: 10, quantity: 1 }),
+            name: 'Pickle Kit',
+            sku: kitSku,
+            product_options: [pickChoice],
+          }),
+          isVisible: true,
+        };
+        const aboveMaxQuantity = {
+          ...buildProductWith({
+            ...buildKitWith({ id: 3, productId: 10, quantity: maxQuantity + 2 }),
+            name: 'Pickle Kit',
+            sku: kitSku,
+            product_options: [axeChoice],
+          }),
+          isVisible: true,
+        };
+
+        mockOrderWithProducts([withinMaxQuantity, aboveMaxQuantity]);
+        server.use(
+          graphql.query('GetVariantInfoBySkus', () =>
+            HttpResponse.json(
+              buildVariantInfoResponseWith({
+                data: {
+                  variantSku: [
+                    buildVariantInfoWith({
+                      variantSku: kitSku,
+                      isStock: '0',
+                      minQuantity: 0,
+                      maxQuantity,
+                    }),
+                  ],
+                },
+              }),
+            ),
+          ),
+          graphql.mutation('createCartSimple', ({ variables }) =>
+            HttpResponse.json(createCartSimple(variables)),
+          ),
+        );
+
+        const dialog = await openReorderDialog();
+
+        const [firstRow, secondRow] = within(dialog).getAllByRole('group', { name: 'Pickle Kit' });
+
+        await userEvent.click(within(firstRow).getByRole('checkbox'));
+        await userEvent.click(within(secondRow).getByRole('checkbox'));
+        await userEvent.click(screen.getByRole('button', { name: 'Add to cart' }));
+
+        expect(await within(secondRow).findByText(`Max Quantity ${maxQuantity}`)).toBeVisible();
+        expect(within(firstRow).queryByText(`Max Quantity ${maxQuantity}`)).not.toBeInTheDocument();
+        expect(createCartSimple).not.toHaveBeenCalled();
+      });
+
+      it('keeps a bundled line visible when its parent kit is not part of the order', async () => {
+        mockOrderWithProducts([
+          buildToolWith({
+            id: 2,
+            name: 'Mining Pick',
+            variantId: 89,
+            quantity: 1,
+            price: '0.00',
+            parentId: 999,
+          }),
+        ]);
+
+        const dialog = await openReorderDialog();
+
+        expect(within(dialog).getAllByRole('group', { name: 'Mining Pick' })).toHaveLength(1);
+      });
+
+      it('keeps the bundled child as its own line on the order page', async () => {
+        const address = buildShippingAddressWith('WHATEVER_VALUES');
+        const kit = buildProductWith({
+          ...buildKitWith({ id: 33, productId: 33, quantity: 1 }),
+          order_address_id: address.id,
+          quantity_shipped: 0,
+        });
+        const freeMiningPick = buildProductWith({
+          ...buildToolWith({
+            id: 34,
+            name: 'Free Mining Pick',
+            variantId: 89,
+            quantity: 2,
+            price: '0.00',
+            parentId: 33,
+          }),
+          order_address_id: address.id,
+          quantity_shipped: 1,
+        });
+        const shipment = buildShipmentWith({
+          order_address_id: address.id,
+          items: [{ order_product_id: freeMiningPick.id, quantity: 1 }],
+        });
+
+        server.use(
+          graphql.query('GetCustomerOrderStatuses', () =>
+            HttpResponse.json(buildCustomerOrderStatusesWith('WHATEVER_VALUES')),
+          ),
+          graphql.query('AddressConfig', () =>
+            HttpResponse.json(buildAddressConfigResponseWith('WHATEVER_VALUES')),
+          ),
+          graphql.query('GetCustomerOrder', () =>
+            HttpResponse.json(
+              buildCustomerOrderResponseWith({
+                data: {
+                  customerOrder: {
+                    money: euro,
+                    shippingAddress: [address],
+                    shipments: [shipment],
+                    products: [kit, freeMiningPick],
+                  },
+                },
+              }),
+            ),
+          ),
+        );
+
+        renderWithProviders(<OrderDetails />, { preloadedState });
+
+        await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
+
+        // Shipped section lists the child that went out alone, the kit still waits to ship.
+        expect(await screen.findByText('Not shipped yet')).toBeVisible();
+        expect(screen.getAllByText('Free Mining Pick')).toHaveLength(2);
+        expect(screen.getByText('Kit 33')).toBeVisible();
       });
     });
 

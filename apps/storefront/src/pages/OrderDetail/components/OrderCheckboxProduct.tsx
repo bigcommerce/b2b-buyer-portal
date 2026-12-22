@@ -265,7 +265,7 @@ export default function OrderCheckboxProduct(props: OrderCheckboxProductProps) {
         return (
           <Flex
             isMobile={isMobile}
-            key={product.sku}
+            key={product.id}
             role="group"
             aria-labelledby={`group-label-${product.id}`}
           >

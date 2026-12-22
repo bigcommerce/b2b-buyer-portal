@@ -60,6 +60,8 @@ export interface OrderLineItem {
   subTotalSalePrice: Money;
   image: { url: string } | null;
   baseCatalogProduct: { path: string } | null;
+  parentLineItemEntityId: number | null;
+  addedByAttributeId: string | null;
 }
 
 export interface OrderShipmentTracking {
@@ -99,6 +101,8 @@ export interface OrderDigitalLineItem {
   productOptions: OrderLineItemProductOption[];
   subTotalListPrice: Money;
   subTotalSalePrice: Money;
+  parentLineItemEntityId: number | null;
+  addedByAttributeId: string | null;
 }
 
 /** Projects OrderDownloadConsignment — a plain list element, not a connection node. */
@@ -384,7 +388,9 @@ const orderLineItemFields = `entityId
       }
       baseCatalogProduct {
         path
-      }`;
+      }
+      parentLineItemEntityId
+      addedByAttributeId`;
 
 const orderShipmentFields = `entityId
       shippedAt {
@@ -457,6 +463,8 @@ const orderConsignmentsFields = `consignments {
             subTotalSalePrice {
               ${moneyFields}
             }
+            parentLineItemEntityId
+            addedByAttributeId
           }
         }
       }
