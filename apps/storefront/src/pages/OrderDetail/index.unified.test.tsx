@@ -1635,6 +1635,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
         productOptions: Array<{ name: string; value: string }>;
         subTotalListPrice: Money;
         subTotalSalePrice: Money;
+        parentLineItemEntityId?: number | null;
+        addedByAttributeId?: string | null;
       }>,
       physicalConsignment?: Order['consignments'],
     ) {
@@ -1642,7 +1644,9 @@ describe('Order detail path with unified SF GQL flag ON', () => {
         {
           recipientEmail: 'buyer@example.com',
           lineItems: {
-            edges: digitalItems.map((item) => ({ node: item })),
+            edges: digitalItems.map((item) => ({
+              node: { parentLineItemEntityId: null, addedByAttributeId: null, ...item },
+            })),
           },
         },
       ];
@@ -1724,7 +1728,7 @@ describe('Order detail path with unified SF GQL flag ON', () => {
       expect(screen.getByText('Format: ePub')).toBeVisible();
     });
 
-    it('selects downloads as a plain list and renders its digital products', async () => {
+    it('selects downloads as a plain list with its bundling fields and renders its digital products', async () => {
       let capturedQuery = '';
       server.use(
         graphql.query('GetOrderDetail', ({ query }) => {
@@ -1751,6 +1755,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                                   productOptions: [],
                                   subTotalListPrice: buildSfGqlMoneyWith({ value: 10 }),
                                   subTotalSalePrice: buildSfGqlMoneyWith({ value: 10 }),
+                                  parentLineItemEntityId: null,
+                                  addedByAttributeId: null,
                                 },
                               },
                             ],
@@ -1770,6 +1776,59 @@ describe('Order detail path with unified SF GQL flag ON', () => {
 
       expect(await screen.findByText('Ebook')).toBeInTheDocument();
       expect(capturedQuery).not.toMatch(/downloads\s*\{\s*edges/);
+      expect(capturedQuery).toMatch(
+        /downloads\s*\{[\s\S]*parentLineItemEntityId[\s\S]*addedByAttributeId/,
+      );
+    });
+
+    it('still lists a digital product bundled under another line in the digital products section', async () => {
+      const digitalOrder = buildOrderWithDigitalProducts([
+        {
+          entityId: 5000,
+          productEntityId: 3000,
+          name: 'Digital Kit',
+          quantity: 1,
+          productOptions: [],
+          subTotalListPrice: buildSfGqlMoneyWith({ value: 10 }),
+          subTotalSalePrice: buildSfGqlMoneyWith({ value: 10 }),
+        },
+        {
+          entityId: 5001,
+          productEntityId: 3001,
+          name: 'Bundled Ebook',
+          quantity: 1,
+          productOptions: [],
+          subTotalListPrice: buildSfGqlMoneyWith({ value: 0 }),
+          subTotalSalePrice: buildSfGqlMoneyWith({ value: 0 }),
+          parentLineItemEntityId: 5000,
+          addedByAttributeId: 'attribute-1',
+        },
+      ]);
+
+      server.use(
+        graphql.query('GetOrderDetail', () =>
+          HttpResponse.json(
+            buildOrderDetailResponseWith({ data: { site: { order: digitalOrder } } }),
+          ),
+        ),
+        graphql.query('GetCustomerOrderStatuses', () =>
+          HttpResponse.json(buildCustomerOrderStatusesWith('WHATEVER_VALUES')),
+        ),
+        graphql.query('AddressConfig', () =>
+          HttpResponse.json(buildAddressConfigResponseWith('WHATEVER_VALUES')),
+        ),
+      );
+
+      renderWithProviders(<OrderDetails />, {
+        preloadedState,
+        initialEntries: [{ state: { isCompanyOrder: false } }],
+      });
+
+      await waitForElementToBeRemoved(() => screen.queryAllByRole('progressbar'));
+
+      expect(await screen.findByText('Digital products')).toBeVisible();
+      expect(screen.getByText('Digital Kit')).toBeVisible();
+      expect(screen.getByText('Bundled Ebook')).toBeVisible();
     });
 
     it('displays the view files link for digital products in an order', async () => {
@@ -1909,6 +1968,8 @@ describe('Order detail path with unified SF GQL flag ON', () => {
                     productOptions: [],
                     subTotalListPrice: buildSfGqlMoneyWith({ value: 10 }),
                     subTotalSalePrice: buildSfGqlMoneyWith({ value: 10 }),
+                    parentLineItemEntityId: null,
+                    addedByAttributeId: null,
                   },
                 },
               ],
@@ -3754,7 +3815,10 @@ describe('Order detail path with unified SF GQL flag ON', () => {
       productAttributeValueEntityId: faker.number.int(),
     }));
 
-    const buildOrderWithConsignments = (consignments: PicklistLineItem[][]) =>
+    const buildOrderWithConsignments = (
+      consignments: PicklistLineItem[][],
+      digitalItems: PicklistLineItem[] = [],
+    ) =>
       buildUnifiedOrderWith({
         entityId: faker.number.int({ min: 1000, max: 99999 }),
         consignments: {
@@ -3795,7 +3859,22 @@ describe('Order detail path with unified SF GQL flag ON', () => {
               },
             })),
           },
-          downloads: null,
+          downloads: digitalItems.length
+            ? [
+                {
+                  recipientEmail: 'buyer@example.com',
+                  lineItems: {
+                    edges: digitalItems.map((lineItem) => ({
+                      node: {
+                        ...lineItem,
+                        subTotalListPrice: buildSfGqlMoneyWith({ value: lineItem.quantity * 10 }),
+                        subTotalSalePrice: buildSfGqlMoneyWith({ value: lineItem.quantity * 10 }),
+                      },
+                    })),
+                  },
+                },
+              ]
+            : null,
         },
       });
 
@@ -3886,6 +3965,55 @@ describe('Order detail path with unified SF GQL flag ON', () => {
       expect(within(dialog).getByRole('group', { name: 'Picklist Kit' })).toBeInTheDocument();
       expect(miningPickRows).toHaveLength(1);
       expect(within(miningPickRows[0]).getByRole('spinbutton')).toHaveValue(2);
+    });
+
+    it('lists a digital picklist child only through its kit when re-ordering', async () => {
+      const kit = buildPicklistLineItemWith({ name: 'Picklist Kit', quantity: 1 });
+      const digitalChild = buildPicklistLineItemWith({
+        name: 'Bundled Ebook',
+        quantity: 1,
+        parentLineItemEntityId: kit.entityId,
+        addedByAttributeId: faker.string.alphanumeric(16),
+      });
+
+      mockOrder(buildOrderWithConsignments([[kit]], [digitalChild]));
+
+      const dialog = await openReorderDialog();
+
+      expect(within(dialog).getByRole('group', { name: 'Picklist Kit' })).toBeInTheDocument();
+      expect(
+        within(dialog).queryByRole('group', { name: 'Bundled Ebook' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('lists a digital picklist child only through its kit when adding to a shopping list', async () => {
+      const kit = buildPicklistLineItemWith({ name: 'Picklist Kit', quantity: 1 });
+      const digitalChild = buildPicklistLineItemWith({
+        name: 'Bundled Ebook',
+        quantity: 1,
+        parentLineItemEntityId: kit.entityId,
+        addedByAttributeId: faker.string.alphanumeric(16),
+      });
+
+      mockOrder(buildOrderWithConsignments([[kit]], [digitalChild]));
+
+      const dialog = await openShoppingListDialog();
+
+      expect(within(dialog).getByRole('group', { name: 'Picklist Kit' })).toBeInTheDocument();
+      expect(
+        within(dialog).queryByRole('group', { name: 'Bundled Ebook' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('keeps a digital product bought on its own when re-ordering', async () => {
+      const kit = buildPicklistLineItemWith({ name: 'Picklist Kit', quantity: 1 });
+      const separateEbook = buildPicklistLineItemWith({ name: 'Standalone Ebook', quantity: 1 });
+
+      mockOrder(buildOrderWithConsignments([[kit]], [separateEbook]));
+
+      const dialog = await openReorderDialog();
+
+      expect(within(dialog).getByRole('group', { name: 'Standalone Ebook' })).toBeInTheDocument();
     });
 
     it('keeps two lines of the same kit with different picklist choices as separate rows', async () => {

@@ -158,13 +158,12 @@ function buildOrderProduct(
   item: LineItemBase,
   productType: 'physical' | 'digital',
   consignmentEntityId: number,
+  bundling: { parentLineItemEntityId: number | null; addedByAttributeId: string | null },
   physicalFields?: {
     variantEntityId: number | null;
     sku: string;
     brand: string | null;
     imageUrl: string;
-    parentLineItemEntityId: number | null;
-    addedByAttributeId: string | null;
   },
 ): OrderProductItem {
   // No unit price Money field exists on this type; derive it from list price.
@@ -221,10 +220,10 @@ function buildOrderProduct(
     })),
     order_address_id: consignmentEntityId,
     order_id: 0,
-    parent_order_product_id: physicalFields?.parentLineItemEntityId ?? 0,
+    parent_order_product_id: bundling.parentLineItemEntityId ?? 0,
     option_set_id: 0,
     is_bundled_product:
-      physicalFields?.parentLineItemEntityId != null || physicalFields?.addedByAttributeId != null,
+      bundling.parentLineItemEntityId != null || bundling.addedByAttributeId != null,
     is_refunded: false,
     name_customer: item.name,
     name_merchant: item.name,
@@ -249,13 +248,11 @@ function convertLineItemToProduct(
   item: OrderLineItem,
   consignmentEntityId: number,
 ): OrderProductItem {
-  return buildOrderProduct(item, 'physical', consignmentEntityId, {
+  return buildOrderProduct(item, 'physical', consignmentEntityId, item, {
     variantEntityId: item.variantEntityId,
     sku: item.sku ?? '',
     brand: item.brand ?? '',
     imageUrl: item.image?.url ?? '',
-    parentLineItemEntityId: item.parentLineItemEntityId,
-    addedByAttributeId: item.addedByAttributeId,
   });
 }
 
@@ -263,7 +260,7 @@ function convertDigitalLineItemToProduct(
   item: OrderDigitalLineItem,
   consignmentEntityId: number,
 ): OrderProductItem {
-  return buildOrderProduct(item, 'digital', consignmentEntityId);
+  return buildOrderProduct(item, 'digital', consignmentEntityId, item);
 }
 
 function gatherAllProducts(order: Order): OrderProductItem[] {
@@ -487,7 +484,8 @@ export function convertOrderDetail(
 > {
   const allProducts = gatherAllProducts(order);
   const products = deduplicateProducts(omitBundledChildren(allProducts));
-  const digitalProducts = products.filter((p) => p.type === 'digital');
+  const unfilteredProducts = deduplicateProducts(allProducts);
+  const digitalProducts = unfilteredProducts.filter((p) => p.type === 'digital');
 
   const companyInfo: CompanyInfoTypes = {
     companyId: order.company ? String(order.company.entityId) : '',
@@ -516,7 +514,7 @@ export function convertOrderDetail(
     history: mapHistoryEvents(order.history),
     orderComments: order.customerMessage ?? '',
     shippings: convertShippings(order),
-    billings: convertBillings(order, products),
+    billings: convertBillings(order, unfilteredProducts),
     products,
     digitalProducts,
     billingAddress: convertAddress(order.billingAddress),

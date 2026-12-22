@@ -101,6 +101,8 @@ export interface OrderDigitalLineItem {
   productOptions: OrderLineItemProductOption[];
   subTotalListPrice: Money;
   subTotalSalePrice: Money;
+  parentLineItemEntityId: number | null;
+  addedByAttributeId: string | null;
 }
 
 /** Projects OrderDownloadConsignment — a plain list element, not a connection node. */
@@ -461,6 +463,8 @@ const orderConsignmentsFields = `consignments {
             subTotalSalePrice {
               ${moneyFields}
             }
+            parentLineItemEntityId
+            addedByAttributeId
           }
         }
       }
