@@ -317,6 +317,34 @@ describe('initializeApp', () => {
     expect(ensureBcGraphqlToken).toHaveBeenCalled();
   });
 
+  it('does not mint the storefront token until the store config has finished loading', async () => {
+    let finishConfig: () => void = () => undefined;
+    vi.mocked(getStoreConfigs).mockReturnValueOnce(
+      new Promise<undefined>((resolve) => {
+        finishConfig = () => resolve(undefined);
+      }),
+    );
+
+    const initialization = initializeApp(baseParams());
+
+    await vi.waitFor(() => expect(getStoreConfigs).toHaveBeenCalled());
+    expect(ensureBcGraphqlToken).not.toHaveBeenCalled();
+
+    finishConfig();
+    await initialization;
+
+    expect(ensureBcGraphqlToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('mints the storefront token even when loading the store config fails', async () => {
+    vi.mocked(getStoreConfigs).mockRejectedValueOnce(new Error('config failed'));
+
+    const result = await initializeApp(baseParams());
+
+    expect(ensureBcGraphqlToken).toHaveBeenCalled();
+    expect(result).toEqual({ completed: false });
+  });
+
   it('propagates the reason from a company-status login error to resolveInitNavigation', async () => {
     when(vi.mocked(getCurrentCustomerInfo))
       .calledWith()

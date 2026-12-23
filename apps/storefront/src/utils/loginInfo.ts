@@ -38,6 +38,9 @@ import { B3LStorage, B3SStorage } from './b3Storage';
 import { channelId, isBigCommercePlatform, storeHash } from './basicConfig';
 import { getAccountHierarchyIsEnabled } from './storefrontConfig';
 
+// Enum key: the backend maps it to the label shown in the control panel
+const STOREFRONT_TOKEN_NAME = 'B2B_BUYER_PORTAL';
+
 const getLoginTokenInfo = () => {
   const currentTimestamp = Math.floor(Date.now() / 1000);
   const oneWeekInSeconds = 7 * 24 * 60 * 60;
@@ -48,9 +51,29 @@ const getLoginTokenInfo = () => {
     channel_id: channelId,
     expires_at: expiresTimestamp,
     allowed_cors_origins: [origin],
+    name: store.getState().global.featureFlags['B2B-6357.name_storefront_api_tokens']
+      ? STOREFRONT_TOKEN_NAME
+      : undefined,
   };
 
   return data;
+};
+
+const requestStorefrontToken = async () => {
+  const loginTokenInfo = getLoginTokenInfo();
+
+  if (!loginTokenInfo.name) {
+    return getBCGraphqlToken(loginTokenInfo);
+  }
+
+  try {
+    // quiet first try: a backend without the name field rejects it, and the label is cosmetic
+    return await getBCGraphqlToken(loginTokenInfo, true);
+  } catch (error) {
+    b2bLogger.error(error);
+
+    return getBCGraphqlToken({ ...loginTokenInfo, name: undefined });
+  }
 };
 
 // Logout clears bcGraphqlToken and customer state, which re-runs App init while
@@ -64,8 +87,7 @@ export const ensureBcGraphqlToken = async (): Promise<void> => {
 
   if (!pendingStorefrontToken) {
     pendingStorefrontToken = (async () => {
-      const loginTokenInfo = getLoginTokenInfo();
-      const token = await getBCGraphqlToken(loginTokenInfo);
+      const token = await requestStorefrontToken();
       if (token) {
         store.dispatch(setBcGraphQLToken(token));
       }
