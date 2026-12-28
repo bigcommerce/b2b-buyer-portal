@@ -218,7 +218,7 @@
   "invoice.footer.totalPayment": "Gesamtbetrag: {total}",
   "invoice.footer.payInvoices": "Rechnungen bezahlen",
   "invoice.paymentHistory.title": "Zahlungsverlauf",
-  "invoice.paymentHistory.dateReceived": "Date received",
+  "invoice.paymentHistory.dateReceived": "Empfangsdatum",
   "invoice.actions.moreActions": "Weitere Aktionen",
   "invoice.actions.viewInvoice": "Rechnung anzeigen",
   "invoice.actions.viewOrder": "Bestellung anzeigen",

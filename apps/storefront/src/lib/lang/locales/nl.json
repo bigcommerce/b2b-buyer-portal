@@ -218,7 +218,7 @@
   "invoice.footer.totalPayment": "Totaal te betalen: {total}",
   "invoice.footer.payInvoices": "Facturen betalen",
   "invoice.paymentHistory.title": "Betalingsgeschiedenis",
-  "invoice.paymentHistory.dateReceived": "Date received",
+  "invoice.paymentHistory.dateReceived": "Ontvangstdatum",
   "invoice.actions.moreActions": "Meer acties",
   "invoice.actions.viewInvoice": "Factuur bekijken",
   "invoice.actions.viewOrder": "Bestelling weergeven",

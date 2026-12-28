@@ -218,7 +218,7 @@
   "invoice.footer.totalPayment": "合計支払額： {total}",
   "invoice.footer.payInvoices": "請求書を支払う",
   "invoice.paymentHistory.title": "支払い履歴",
-  "invoice.paymentHistory.dateReceived": "Date received",
+  "invoice.paymentHistory.dateReceived": "受領日",
   "invoice.actions.moreActions": "その他のアクション",
   "invoice.actions.viewInvoice": "請求書を表示する",
   "invoice.actions.viewOrder": "注文表示",

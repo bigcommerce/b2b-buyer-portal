@@ -218,7 +218,7 @@
   "invoice.footer.totalPayment": "Betaling i alt: {total}",
   "invoice.footer.payInvoices": "Betal fakturaer",
   "invoice.paymentHistory.title": "Betalingshistorik",
-  "invoice.paymentHistory.dateReceived": "Date received",
+  "invoice.paymentHistory.dateReceived": "Modtagelsesdato",
   "invoice.actions.moreActions": "Flere handlinger",
   "invoice.actions.viewInvoice": "Se faktura",
   "invoice.actions.viewOrder": "Se ordre",

@@ -218,7 +218,7 @@
   "invoice.footer.totalPayment": "Totale pagamento: {total}",
   "invoice.footer.payInvoices": "Paga le fatture",
   "invoice.paymentHistory.title": "Cronologia dei pagamenti",
-  "invoice.paymentHistory.dateReceived": "Date received",
+  "invoice.paymentHistory.dateReceived": "Data di ricezione",
   "invoice.actions.moreActions": "Più azioni",
   "invoice.actions.viewInvoice": "Visualizza fattura",
   "invoice.actions.viewOrder": "Visualizza ordine",
